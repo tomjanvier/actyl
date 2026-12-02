@@ -15,7 +15,18 @@ export default async function DashboardLayout({
 }) {
   const session = await requireSession();
 
-  const [memberships, segments, pinnedCampaigns, shortcutIds, disabledPacks, presidentialList, categoryCounts] = await Promise.all([
+  const pinnedListsPromise = getListShortcutIds(session.workspaceId, session.user.id)
+    .then(async (shortcutIds) => {
+      if (!shortcutIds.length) return [];
+      const lists = await db.sharedList.findMany({
+        where: { workspaceId: session.workspaceId, id: { in: shortcutIds } },
+        select: { id: true, name: true, sourcePack: true },
+      });
+      const listsById = new Map(lists.map((list) => [list.id, list]));
+      return shortcutIds.flatMap((id) => listsById.get(id) ?? []);
+    });
+
+  const [memberships, segments, pinnedCampaigns, pinnedLists, disabledPacks, presidentialList, categoryCounts] = await Promise.all([
     getUserMemberships(session.user.id),
     getSegmentsConfig(session.workspaceId),
     db.campaign.findMany({
@@ -29,7 +40,7 @@ export default async function DashboardLayout({
       select: { id: true, slug: true, name: true, emoji: true },
       take: 8,
     }),
-    getListShortcutIds(session.workspaceId, session.user.id),
+    pinnedListsPromise,
     getDisabledReferencePacks(session.workspaceId),
     db.sharedList.findFirst({
       where: { workspaceId: session.workspaceId, sourcePack: "presidentielle-2027" },
@@ -37,20 +48,9 @@ export default async function DashboardLayout({
     }),
     db.contact.groupBy({ by: ["category"], where: { workspaceId: session.workspaceId }, _count: { _all: true } }),
   ]);
-  const pinnedLists = shortcutIds.length
-    ? await db.sharedList.findMany({
-        where: { workspaceId: session.workspaceId, id: { in: shortcutIds } },
-        select: { id: true, name: true, sourcePack: true },
-      })
-    : [];
-  const orderedPinnedLists = shortcutIds.flatMap((id) => {
-    const list = pinnedLists.find((candidate) => candidate.id === id);
-    return list &&
-      (!list.sourcePack ||
-        !disabledPacks.has(list.sourcePack as ReferencePackKey))
-      ? [list]
-      : [];
-  });
+  const visiblePinnedLists = pinnedLists.filter(
+    (list) => !list.sourcePack || !disabledPacks.has(list.sourcePack as ReferencePackKey),
+  );
   const workspaces = memberships.map((m) => ({
     id: m.workspace.id,
     name: m.workspace.name,
@@ -79,7 +79,7 @@ export default async function DashboardLayout({
           userName={session.user.name}
           isSuperAdmin={session.user.isSuperAdmin}
           pinnedCampaigns={pinnedCampaigns}
-          pinnedLists={orderedPinnedLists}
+          pinnedLists={visiblePinnedLists}
           presidentialEnabled={
             !!presidentialList && !disabledPacks.has("presidentielle-2027")
           }

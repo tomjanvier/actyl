@@ -38,7 +38,7 @@ export default async function ContactsPage({
     unlisted,
     mandate,
   } = params;
-  const [segments, newsletter, directoryLists, disabledReferencePacks, groups] = await Promise.all([
+  const [segments, newsletter, directoryLists, disabledReferencePacks, fields, groups] = await Promise.all([
     getSegmentsConfig(session.workspaceId),
     getNewsletterConfig(session.workspaceId),
     db.sharedList.findMany({
@@ -47,6 +47,11 @@ export default async function ContactsPage({
       select: { id: true, name: true, sourcePack: true },
     }),
     getDisabledReferencePacks(session.workspaceId),
+    db.customField.findMany({
+      where: { workspaceId: session.workspaceId },
+      orderBy: { position: "asc" },
+      select: { id: true, label: true, name: true, type: true, options: true },
+    }),
     db.group.findMany({
       where: {
         workspaceId: session.workspaceId,
@@ -153,21 +158,16 @@ export default async function ContactsPage({
           newsletterStatus: newsletterEnabled ? true : false,
           newsletterSyncedAt: newsletterEnabled ? true : false,
           customValues: {
-            select: { fieldId: true, value: true, field: { select: { name: true } } },
+            select: { fieldId: true, value: true },
           },
         },
       });
-  const [requestedContacts, total, fields, facets] = await Promise.all([
+  const [requestedContacts, total, facets] = await Promise.all([
       loadContacts(requested),
       db.contact.count({ where }),
-      db.customField.findMany({
-        where: { workspaceId: session.workspaceId },
-        orderBy: { position: "asc" },
-      }),
-      db.contact.findMany({
+      db.contact.groupBy({
+        by: ["party", "institution"],
         where: baseWhere,
-        select: { party: true, institution: true },
-        distinct: ["party", "institution"],
       }),
     ]);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -291,13 +291,7 @@ export default async function ContactsPage({
         institutions={[...new Set(facets.flatMap(row => row.institution ? [row.institution] : []))].sort()}
         activeCommission={activeCommission}
         contacts={serialized}
-        fields={fields.map((f) => ({
-          id: f.id,
-          label: f.label,
-          name: f.name,
-          type: f.type,
-          options: f.options,
-        }))}
+        fields={fields}
         notes={myNotes.map((n) => ({
           ...n,
           createdAt: n.createdAt.toISOString(),

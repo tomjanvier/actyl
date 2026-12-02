@@ -34,7 +34,6 @@ import {
   deletePoliticalPositionAction,
   type CampaignTeamActionState,
 } from "@/app/actions/campaign-teams";
-import { SlideOver } from "@/components/ui/dialog";
 import { EntityAvatar } from "@/components/ui/badge";
 import { Input, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -61,11 +60,9 @@ export function ContactDrawer({
   candidateProfile,
   politicalGroups,
   canAddPoliticalPosition,
-  open,
-  onOpenChange,
   onDeleted,
 }: {
-  contact: ContactRow | null;
+  contact: ContactRow;
   fields: CustomFieldLite[];
   myNotes: MyNote[];
   orgNotes: OrgNote[];
@@ -75,8 +72,6 @@ export function ContactDrawer({
   candidateProfile?: CandidateProfile;
   politicalGroups: Array<{ id: string; name: string; color: string }>;
   canAddPoliticalPosition: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   onDeleted: () => void;
 }) {
   const [tab, setTab] = useState("infos");
@@ -86,15 +81,8 @@ export function ContactDrawer({
     startTransition(() => router.refresh());
   }, [router]);
 
-  // Revient à la fiche lorsqu'un nouveau contact est ouvert.
-  useEffect(() => {
-    if (open) setTab("infos");
-  }, [contact?.id, open]);
-
-  if (!contact) return <SlideOver open={false} onOpenChange={onOpenChange}><span /></SlideOver>;
-
   return (
-    <SlideOver open={open} onOpenChange={onOpenChange}>
+    <>
       {/* En-tête */}
       <div className="border-b border-line px-6 pb-4 pt-5">
         <div className="flex items-start gap-3.5">
@@ -223,7 +211,7 @@ export function ContactDrawer({
           )}
         </div>
       )}
-    </SlideOver>
+    </>
   );
 }
 
