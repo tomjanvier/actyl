@@ -2,7 +2,6 @@
 
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import {
   Mail,
   Phone,
@@ -34,7 +33,6 @@ import {
   deletePoliticalPositionAction,
   type CampaignTeamActionState,
 } from "@/app/actions/campaign-teams";
-import { EntityAvatar } from "@/components/ui/badge";
 import { Input, Textarea } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/controls";
@@ -49,7 +47,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/contro
 
 type ActionRes = { error?: string; ok?: boolean; proposed?: number };
 
-export function ContactDrawer({
+export function ContactProfile({
   contact,
   fields,
   myNotes,
@@ -60,7 +58,6 @@ export function ContactDrawer({
   candidateProfile,
   politicalGroups,
   canAddPoliticalPosition,
-  onDeleted,
 }: {
   contact: ContactRow;
   fields: CustomFieldLite[];
@@ -72,7 +69,6 @@ export function ContactDrawer({
   candidateProfile?: CandidateProfile;
   politicalGroups: Array<{ id: string; name: string; color: string }>;
   canAddPoliticalPosition: boolean;
-  onDeleted: () => void;
 }) {
   const [tab, setTab] = useState("infos");
   const [isPending, startTransition] = useTransition();
@@ -82,28 +78,16 @@ export function ContactDrawer({
   }, [router]);
 
   return (
-    <>
-      {/* En-tête */}
+    <Tabs value={tab} onValueChange={setTab} className="rounded-xl border border-line bg-raised">
       <div className="border-b border-line px-6 pb-4 pt-5">
-        <div className="flex items-start gap-3.5">
-          <EntityAvatar name={fullName(contact)} color={contact.avatarColor} size="xl" photoUrl={contact.photoUrl} />
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[17px] font-semibold tracking-tight text-fg">
-              {fullName(contact)}
-            </h2>
-            <p className="mt-0.5 truncate text-[13px] text-faint">
-              {[contact.title, contact.institution].filter(Boolean).join(" · ") || "—"}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <StanceBadge stance={contact.stance} />
-              <LevelBadge level={contact.level} />
-              {myPrivateData?.rating ? (
-                <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-700 dark:text-amber-400 ring-1 ring-inset ring-amber-500/20">
-                  <Star className="size-2.5 fill-amber-400" /> {myPrivateData.rating}/5 — moi
-                </span>
-              ) : null}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StanceBadge stance={contact.stance} />
+          <LevelBadge level={contact.level} />
+          {myPrivateData?.rating ? (
+            <span className="inline-flex items-center gap-0.5 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-700 dark:text-amber-400 ring-1 ring-inset ring-amber-500/20">
+              <Star className="size-2.5 fill-amber-400" /> {myPrivateData.rating}/5 — moi
+            </span>
+          ) : null}
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
@@ -124,65 +108,60 @@ export function ContactDrawer({
           )}
         </div>
 
-        <Tabs value={tab} onValueChange={setTab} className="mt-4">
-          <TabsList className="w-full justify-start">
-            <TabsTrigger value="infos">Fiche</TabsTrigger>
-            <TabsTrigger value="equipe">Notes d&apos;équipe ({orgNotes.length})</TabsTrigger>
-            <TabsTrigger value="notes">Mes notes ({myNotes.length})</TabsTrigger>
-            {candidateProfile && (
-              <TabsTrigger value="presidentielle">Présidentielle 2027</TabsTrigger>
-            )}
-          </TabsList>
-        </Tabs>
+        <TabsList className="mt-4 flex h-auto w-full flex-wrap justify-start">
+          <TabsTrigger value="infos">Fiche</TabsTrigger>
+          <TabsTrigger value="equipe">Notes d&apos;équipe ({orgNotes.length})</TabsTrigger>
+          <TabsTrigger value="notes">Mes notes ({myNotes.length})</TabsTrigger>
+          {candidateProfile && (
+            <TabsTrigger value="presidentielle">Présidentielle 2027</TabsTrigger>
+          )}
+        </TabsList>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
-        <Tabs value={tab} onValueChange={setTab}>
-          {/* ── Fiche ── */}
-          <TabsContent value="infos" className="mt-0 outline-none">
-            {candidateProfile && <CandidateTeam members={candidateProfile.members} />}
-            {canEdit ? (
-              <EditForm
-                key={contact.id}
-                contact={contact}
-                onSaved={refresh}
-              />
-            ) : (
-              <ReadonlyInfo contact={contact} fields={fields} />
-            )}
-          </TabsContent>
-
-          {/* ── Notes d'équipe (workspace) ── */}
-          <TabsContent value="equipe" className="mt-0 flex flex-col gap-4 outline-none">
-            <OrgNotesLayer
-              contactId={contact.id}
-              notes={orgNotes}
-              onSaved={refresh}
-              isAdmin={canDelete}
-            />
-          </TabsContent>
-
-          {/* ── Notes privées ── */}
-          <TabsContent value="notes" className="mt-0 flex flex-col gap-4 outline-none">
-            <PrivateLayer
-              contactId={contact.id}
-              notes={myNotes}
-              privateData={myPrivateData}
+      <div className="px-4 py-5 sm:px-6">
+        {/* ── Fiche ── */}
+        <TabsContent value="infos" className="mt-0 outline-none">
+          {canEdit ? (
+            <EditForm
+              key={contact.id}
+              contact={contact}
               onSaved={refresh}
             />
-          </TabsContent>
-
-          {candidateProfile && (
-            <TabsContent value="presidentielle" className="mt-0 outline-none">
-              <CandidatePoliticalLayer
-                profile={candidateProfile}
-                groups={politicalGroups}
-                canAdd={canAddPoliticalPosition}
-                onSaved={refresh}
-              />
-            </TabsContent>
+          ) : (
+            <ReadonlyInfo contact={contact} fields={fields} />
           )}
-        </Tabs>
+        </TabsContent>
+
+        {/* ── Notes d'équipe (workspace) ── */}
+        <TabsContent value="equipe" className="mt-0 flex flex-col gap-4 outline-none">
+          <OrgNotesLayer
+            contactId={contact.id}
+            notes={orgNotes}
+            onSaved={refresh}
+            isAdmin={canDelete}
+          />
+        </TabsContent>
+
+        {/* ── Notes privées ── */}
+        <TabsContent value="notes" className="mt-0 flex flex-col gap-4 outline-none">
+          <PrivateLayer
+            contactId={contact.id}
+            notes={myNotes}
+            privateData={myPrivateData}
+            onSaved={refresh}
+          />
+        </TabsContent>
+
+        {candidateProfile && (
+          <TabsContent value="presidentielle" className="mt-0 outline-none">
+            <CandidatePoliticalLayer
+              profile={candidateProfile}
+              groups={politicalGroups}
+              canAdd={canAddPoliticalPosition}
+              onSaved={refresh}
+            />
+          </TabsContent>
+        )}
       </div>
 
       {/* Actions de bas de fiche */}
@@ -201,7 +180,7 @@ export function ContactDrawer({
                 if (!confirm(`Supprimer ${fullName(contact)} ? Cette action est irréversible.`)) return;
                 void deleteContactAction(contact.id).then((result) => {
                   toast.success(result?.proposed ? "Suppression proposée pour validation" : "Contact supprimé");
-                  onDeleted();
+                  router.replace("/contacts");
                 });
               }}
             >
@@ -211,7 +190,7 @@ export function ContactDrawer({
           )}
         </div>
       )}
-    </>
+    </Tabs>
   );
 }
 
@@ -221,43 +200,6 @@ const POLITICAL_STANCE_LABELS: Record<string, string> = {
   OPPOSED: "Opposée",
   UNKNOWN: "À qualifier",
 };
-
-function CandidateTeam({ members }: { members: CandidateProfile["members"] }) {
-  return (
-    <section aria-labelledby="candidate-team-heading" className="mb-5 space-y-2">
-      <h3 id="candidate-team-heading" className="text-[12px] font-semibold uppercase tracking-wider text-faint">
-        Équipe de campagne ({members.length})
-      </h3>
-      {members.length === 0 ? (
-        <p className="text-[12px] text-faint">
-          Aucun contact lié à l’équipe de ce candidat pour le moment.
-        </p>
-      ) : (
-        <ul className="space-y-1.5">
-          {members.map((member) => (
-            <li key={member.contactId}>
-              <Link
-                href={`/contacts?contact=${encodeURIComponent(member.contactId)}`}
-                prefetch={false}
-                className="block rounded-lg bg-elev p-3 ring-1 ring-inset ring-line transition hover:bg-elev/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-              >
-                <p className="text-[12.5px] font-medium text-fg">
-                  {member.firstName} {member.lastName}
-                </p>
-                {member.role && <p className="mt-0.5 text-[11.5px] text-mut">{member.role}</p>}
-                {(member.title || member.institution) && (
-                  <p className="mt-0.5 text-[11px] text-faint">
-                    {[member.title, member.institution].filter(Boolean).join(" — ")}
-                  </p>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 function CandidatePoliticalLayer({
   profile,

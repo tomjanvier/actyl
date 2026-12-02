@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { CONTACT_FILTER_KEYS, type ContactFilters } from "@/lib/crm-filters";
 import { useRouter } from "next/navigation";
 import {
@@ -25,7 +26,8 @@ import {
   STANCES,
   STANCE_META,
 } from "@/lib/constants";
-import type { CandidateProfile, ContactRow } from "@/components/contacts/types";
+import type { DirectoryContact } from "@/components/contacts/types";
+import { contactHref } from "@/lib/contact-links";
 import type { CustomFieldLite } from "@/components/contacts/types";
 import {
   Table,
@@ -35,7 +37,6 @@ import {
   Button,
 } from "@/components/contacts/table-parts";
 import { EntityAvatar } from "@/components/ui/badge";
-import { SlideOver } from "@/components/ui/dialog";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/filter-bar";
 import { PaginationBar } from "@/components/ui/pagination";
 import {
@@ -44,11 +45,6 @@ import {
   syncContactsNewsletterStatusAction,
 } from "@/app/actions/newsletter";
 import { deleteContactsAction, moveContactsToListAction } from "@/app/actions/contacts";
-
-const ContactDrawer = dynamic(
-  () => import("@/components/contacts/contact-drawer").then((module) => module.ContactDrawer),
-  { loading: () => <p role="status" className="p-6 pr-12 text-sm text-faint">Chargement de la fiche…</p> },
-);
 
 const CreateContactDialog = dynamic(
   () => import("@/components/contacts/create-contact-dialog").then((module) => module.CreateContactDialog),
@@ -84,9 +80,7 @@ export function ContactsView({
   parties,
   institutions,
   fields,
-  notes,
-  orgNotes,
-  privateData,
+  privateTags,
   canEdit,
   canDelete,
   canNewsletter = false,
@@ -96,10 +90,6 @@ export function ContactsView({
   activeListId = "",
   onlyUnlisted = false,
   formerMandate = false,
-  initialContactId = null,
-  candidateProfiles = {},
-  politicalGroups = [],
-  canAddPoliticalPosition = false,
   pagination,
   activeCommission = "",
 }: {
@@ -107,27 +97,9 @@ export function ContactsView({
   parties: string[];
   institutions: string[];
   activeCommission?: string;
-  contacts: ContactRow[];
+  contacts: DirectoryContact[];
   fields: CustomFieldLite[];
-  notes: Array<{
-    id: string;
-    contactId: string;
-    body: string;
-    pinned: boolean;
-    createdAt: string;
-  }>;
-  orgNotes: Array<{
-    id: string;
-    contactId: string;
-    authorName: string;
-    body: string;
-    pinned: boolean;
-    createdAt: string;
-  }>;
-  privateData: Record<
-    string,
-    { rating: number | null; tags: string; status: string }
-  >;
+  privateTags: Record<string, string | null>;
   canEdit: boolean;
   canDelete: boolean;
   canNewsletter?: boolean;
@@ -137,10 +109,6 @@ export function ContactsView({
   activeListId?: string;
   onlyUnlisted?: boolean;
   formerMandate?: boolean;
-  initialContactId?: string | null;
-  candidateProfiles?: Record<string, CandidateProfile>;
-  politicalGroups?: Array<{ id: string; name: string; color: string }>;
-  canAddPoliticalPosition?: boolean;
   pagination?: { page: number; pageCount: number; total: number };
 }) {
   const router = useRouter();
@@ -158,8 +126,6 @@ export function ContactsView({
   const [moveBusy, setMoveBusy] = useState(false);
   const [moveListId, setMoveListId] = useState("");
   const [nlBusy, setNlBusy] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const drawerTrigger = useRef<HTMLTableRowElement | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -172,15 +138,6 @@ export function ContactsView({
       window.history.replaceState(null, "", params.size ? `/contacts?${params}` : "/contacts");
     }
   }, []);
-
-  useEffect(() => {
-    if (
-      initialContactId &&
-      contacts.some((contact) => contact.id === initialContactId)
-    ) {
-      setSelectedId(initialContactId);
-    }
-  }, [contacts, initialContactId]);
 
   function changeList(listId: string) {
     const params = new URLSearchParams(window.location.search);
@@ -261,23 +218,14 @@ export function ContactsView({
     filtered.map((c) => {
       const stance = STANCE_META[c.stance as keyof typeof STANCE_META];
       const level = LEVEL_META[c.level as keyof typeof LEVEL_META];
-      const priv = privateData[c.id];
+      const tags = privateTags[c.id];
+      const href = contactHref(c.id);
       return (
         <tr
           key={c.id}
           onClick={(event) => {
-            drawerTrigger.current = event.currentTarget;
-            setSelectedId(c.id);
+            if (!(event.target as Element).closest("a, button, input")) router.push(href);
           }}
-          onKeyDown={(event) => {
-            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-              event.preventDefault();
-              drawerTrigger.current = event.currentTarget;
-              setSelectedId(c.id);
-            }
-          }}
-          tabIndex={0}
-          aria-label={`Ouvrir la fiche de ${fullName(c)}`}
           className={cn("cursor-pointer focus-visible:bg-hover", checked.has(c.id) && "bg-accent-soft")}
         >
           {(newsletterEnabled || canDelete) && (
@@ -304,12 +252,12 @@ export function ContactsView({
             <div className="flex items-center gap-2.5">
               <EntityAvatar name={fullName(c)} color={c.avatarColor} size="sm" photoUrl={c.photoUrl} />
               <div className="min-w-0">
-                <p className="truncate font-medium text-fg">
+                <Link href={href} prefetch={false} className="block truncate font-medium text-fg hover:underline">
                   {fullName(c)}
-                </p>
-                {priv?.tags && (
+                </Link>
+                {tags && (
                   <p className="truncate text-[11px] text-accent-text">
-                    🔖 {priv.tags.split(",")[0]}
+                    🔖 {tags.split(",")[0]}
                   </p>
                 )}
               </div>
@@ -356,7 +304,7 @@ export function ContactsView({
         </tr>
       );
     }),
-    [filtered, privateData, checked, newsletterEnabled, canDelete, firstField],
+    [filtered, privateTags, checked, newsletterEnabled, canDelete, firstField, router],
   );
 
   function applyFilters() {
@@ -423,7 +371,6 @@ export function ContactsView({
     }
   }
 
-  const selected = contacts.find((c) => c.id === selectedId) ?? null;
   const activeFilterCount = [
     activeListId,
     onlyUnlisted,
@@ -779,39 +726,6 @@ export function ContactsView({
           </div>
         )}
       </div>
-
-      <SlideOver
-        open={!!selected}
-        onOpenChange={(open) => !open && setSelectedId(null)}
-        onCloseAutoFocus={(event) => {
-          const trigger = drawerTrigger.current;
-          drawerTrigger.current = null;
-          if (trigger?.isConnected) {
-            event.preventDefault();
-            trigger.focus();
-          }
-        }}
-      >
-        {selected && (
-          <ContactDrawer
-            key={selected.id}
-            contact={selected}
-            fields={fields}
-            myNotes={notes.filter((note) => note.contactId === selected.id)}
-            orgNotes={orgNotes.filter((note) => note.contactId === selected.id)}
-            myPrivateData={privateData[selected.id]}
-            canEdit={canEdit}
-            canDelete={canDelete}
-            candidateProfile={candidateProfiles[selected.id]}
-            politicalGroups={politicalGroups}
-            canAddPoliticalPosition={canAddPoliticalPosition}
-            onDeleted={() => {
-              setSelectedId(null);
-              startTransition(() => router.refresh());
-            }}
-          />
-        )}
-      </SlideOver>
 
       {createOpen && (
         <CreateContactDialog

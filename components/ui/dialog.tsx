@@ -55,13 +55,11 @@ function DialogContent({
 function SlideOver({
   open,
   onOpenChange,
-  onCloseAutoFocus,
   children,
   className,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCloseAutoFocus?: React.ComponentProps<typeof DialogPrimitive.Content>["onCloseAutoFocus"];
   children: React.ReactNode;
   className?: string;
 }) {
@@ -70,7 +68,6 @@ function SlideOver({
       <DialogPrimitive.Portal>
         <DialogOverlay />
         <DialogPrimitive.Content
-          onCloseAutoFocus={onCloseAutoFocus}
           className={cn(
             "fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col rounded-l-2xl border-l border-line bg-raised shadow-2xl shadow-black/25 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out max-md:rounded-none",
             "data-[state=open]:slide-in-from-right duration-200",
