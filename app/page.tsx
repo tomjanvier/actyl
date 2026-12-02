@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ActylLogo } from "@/components/layout/actyl-logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { FeedbackWidget } from "@/components/feedback/feedback-widget";
 
 import { LandingDemoTable } from "@/components/public/landing-demo-table";
 import { getLandingSettings } from "@/lib/landing-settings";
@@ -111,6 +112,7 @@ export default async function LandingPage() {
           </p>
         </footer>
       </main>
+      <FeedbackWidget publicPage />
     </div>
   );
 }

@@ -18,7 +18,7 @@ const categories: Array<{ value: Category; label: string; icon: typeof Bug }> = 
   { value: "OTHER", label: "Autre sujet", icon: MessageSquarePlus },
 ];
 
-export function FeedbackWidget() {
+export function FeedbackWidget({ publicPage = false }: { publicPage?: boolean }) {
   const [open, setOpen] = useState(false);
   const [category, setCategory] = useState<Category>("BUG");
   const [pending, startTransition] = useTransition();
@@ -81,7 +81,17 @@ export function FeedbackWidget() {
 
       <Dialog open={open} onOpenChange={close}>
         <DialogContent className="max-w-xl max-md:max-h-[calc(100dvh-1rem)] max-md:w-[calc(100%-1rem)] max-md:p-3 sm:p-5">
-          {result ? (
+          {publicPage ? (
+            <div className="space-y-4 p-2">
+              <DialogHeader className="pr-7">
+                <DialogTitle>Comment pouvons-nous t’aider ?</DialogTitle>
+                <DialogDescription>Tu peux contacter l’équipe Actyl même si tu n’arrives pas à te connecter.</DialogDescription>
+              </DialogHeader>
+              <Button asChild size="sm">
+                <a href="mailto:help@plaidact.org?subject=Aide%20Actyl">Écrire au support</a>
+              </Button>
+            </div>
+          ) : result ? (
             <div className="py-5 text-center">
               <CheckCircle2 className="mx-auto size-10 text-tone-success-fg" />
               <DialogHeader className="mt-3">

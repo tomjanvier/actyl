@@ -4,8 +4,9 @@ import { can } from "@/lib/constants";
 import { db } from "@/lib/db";
 
 export async function GET(request: NextRequest) {
+  const directory = request.nextUrl.searchParams.get("scope") === "directory";
   const session = await getSession();
-  if (!session || !can(session.role, "contact:edit")) {
+  if (!session || (!directory && !can(session.role, "contact:edit"))) {
     return NextResponse.json({ error: "Accès refusé." }, { status: session ? 403 : 401 });
   }
 
@@ -24,12 +25,13 @@ export async function GET(request: NextRequest) {
           { firstName: { contains: term, mode: "insensitive" } },
           { lastName: { contains: term, mode: "insensitive" } },
           { institution: { contains: term, mode: "insensitive" } },
+          ...(directory ? [{ title: { contains: term, mode: "insensitive" as const } }] : []),
         ],
       })),
     },
-    select: { id: true, firstName: true, lastName: true, institution: true },
+    select: { id: true, firstName: true, lastName: true, institution: true, title: directory, photoUrl: directory, avatarColor: directory },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
-    take: 20,
+    take: directory ? 8 : 20,
   });
   return NextResponse.json({ rows });
 }

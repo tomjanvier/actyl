@@ -37,6 +37,7 @@ import {
   Button,
 } from "@/components/contacts/table-parts";
 import { EntityAvatar } from "@/components/ui/badge";
+import { ContactDirectorySearch } from "@/components/contacts/contact-directory-search";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/filter-bar";
 import { PaginationBar } from "@/components/ui/pagination";
 import {
@@ -224,7 +225,10 @@ export function ContactsView({
         <tr
           key={c.id}
           onClick={(event) => {
-            if (!(event.target as Element).closest("a, button, input")) router.push(href);
+            if (!(event.target as Element).closest("a, button, input")) {
+              event.currentTarget.querySelector("a")?.focus({ preventScroll: true });
+              router.push(href, { scroll: false });
+            }
           }}
           className={cn("cursor-pointer focus-visible:bg-hover", checked.has(c.id) && "bg-accent-soft")}
         >
@@ -252,7 +256,7 @@ export function ContactsView({
             <div className="flex items-center gap-2.5">
               <EntityAvatar name={fullName(c)} color={c.avatarColor} size="sm" photoUrl={c.photoUrl} />
               <div className="min-w-0">
-                <Link href={href} prefetch={false} className="block truncate font-medium text-fg hover:underline">
+                <Link href={href} prefetch={false} scroll={false} className="block truncate font-medium text-fg hover:underline">
                   {fullName(c)}
                 </Link>
                 {tags && (
@@ -426,15 +430,12 @@ export function ContactsView({
     <div className="flex min-h-[calc(100vh-89px)] min-w-0 flex-col overflow-hidden">
       {/* Barre d'outils */}
       <FilterBar>
-        <form onSubmit={(event) => { event.preventDefault(); applyFilters(); }} className="flex w-full min-w-0 flex-wrap items-center gap-2" aria-label="Filtres de l’annuaire">
+        <form onSubmit={(event) => { event.preventDefault(); applyFilters(); }} aria-busy={isPending} className="flex w-full min-w-0 flex-wrap items-center gap-2" aria-label="Filtres de l’annuaire">
         <div className="flex w-full min-w-0 items-center gap-2">
-        <SearchField
-          id="contacts-search"
+        <ContactDirectorySearch
           value={query}
-          onValueChange={setQuery}
-          placeholder="Rechercher un décideur…"
-          hint="/"
-          width="min-w-0 flex-1 sm:w-80 sm:flex-none"
+          onChange={setQuery}
+          onOpen={(id) => router.push(contactHref(id), { scroll: false })}
         />
         <Button type="submit" size="sm" disabled={isPending} className="md:hidden" aria-label="Rechercher dans le répertoire">
           {isPending ? <Loader2 className="animate-spin" /> : <Search />}

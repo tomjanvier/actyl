@@ -55,27 +55,34 @@ function DialogContent({
 function SlideOver({
   open,
   onOpenChange,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
+  title = "Panneau latéral",
   children,
   className,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenAutoFocus?: React.ComponentProps<typeof DialogPrimitive.Content>["onOpenAutoFocus"];
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogPrimitive.Content>["onCloseAutoFocus"];
+  title?: string;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogOverlay />
+        <DialogPrimitive.Overlay className="slide-over-overlay fixed inset-0 z-50 bg-black/45" />
         <DialogPrimitive.Content
+          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
+          aria-describedby={undefined}
           className={cn(
-            "fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col rounded-l-2xl border-l border-line bg-raised shadow-2xl shadow-black/25 outline-none data-[state=open]:animate-in data-[state=closed]:animate-out max-md:rounded-none",
-            "data-[state=open]:slide-in-from-right duration-200",
+            "slide-over-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-xl flex-col rounded-l-2xl border-l border-line bg-raised shadow-2xl shadow-black/25 outline-none max-md:rounded-none",
             className,
           )}
-          style={{ animation: "none" }}
         >
-          <DialogPrimitive.Title className="sr-only">Panneau latéral</DialogPrimitive.Title>
+          <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
           <DialogPrimitive.Close className="absolute right-4 top-4 z-10 rounded-md p-1.5 text-faint transition-colors hover:bg-elev hover:text-fg focus:outline-none focus:ring-2 focus:ring-accent-ring">
             <X className="size-4" />
             <span className="sr-only">Fermer</span>
