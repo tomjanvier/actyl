@@ -57,6 +57,14 @@ export type CandidateProfile = {
   teamId: string;
   candidateName: string;
   programUrl: string | null;
+  members: Array<{
+    contactId: string;
+    firstName: string;
+    lastName: string;
+    title: string | null;
+    institution: string | null;
+    role: string | null;
+  }>;
   positions: Array<{
     id: string;
     topic: string;

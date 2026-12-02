@@ -200,7 +200,7 @@ export default async function ContactsPage({
         where: { contactId: { in: contactIds } },
         _count: { id: true },
       }),
-      db.campaignTeam.findMany({
+      disabledReferencePacks.has("presidentielle-2027") ? [] : db.campaignTeam.findMany({
         where: {
           workspaceId: session.workspaceId,
           candidateContactId: { in: contactIds },
@@ -211,6 +211,22 @@ export default async function ContactsPage({
           candidateName: true,
           candidateContactId: true,
           programUrl: true,
+          members: {
+            where: { contact: { workspaceId: session.workspaceId } },
+            orderBy: [{ contact: { lastName: "asc" } }, { contact: { firstName: "asc" } }],
+            select: {
+              role: true,
+              contact: {
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  title: true,
+                  institution: true,
+                },
+              },
+            },
+          },
           positions: {
             where: { groupId: { in: groupIds } },
             orderBy: { updatedAt: "desc" },
@@ -317,6 +333,14 @@ export default async function ContactsPage({
                   teamId: team.id,
                   candidateName: team.candidateName,
                   programUrl: team.programUrl,
+                  members: team.members.filter((member) => member.contact.id !== team.candidateContactId).map((member) => ({
+                    contactId: member.contact.id,
+                    firstName: member.contact.firstName,
+                    lastName: member.contact.lastName,
+                    title: member.contact.title,
+                    institution: member.contact.institution,
+                    role: member.role,
+                  })),
                   positions: team.positions.map((position) => ({
                     id: position.id,
                     topic: position.topic,

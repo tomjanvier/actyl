@@ -2,6 +2,7 @@
 
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Mail,
   Phone,
@@ -151,6 +152,7 @@ export function ContactDrawer({
         <Tabs value={tab} onValueChange={setTab}>
           {/* ── Fiche ── */}
           <TabsContent value="infos" className="mt-0 outline-none">
+            {candidateProfile && <CandidateTeam members={candidateProfile.members} />}
             {canEdit ? (
               <EditForm
                 key={contact.id}
@@ -231,6 +233,43 @@ const POLITICAL_STANCE_LABELS: Record<string, string> = {
   OPPOSED: "Opposée",
   UNKNOWN: "À qualifier",
 };
+
+function CandidateTeam({ members }: { members: CandidateProfile["members"] }) {
+  return (
+    <section aria-labelledby="candidate-team-heading" className="mb-5 space-y-2">
+      <h3 id="candidate-team-heading" className="text-[12px] font-semibold uppercase tracking-wider text-faint">
+        Équipe de campagne ({members.length})
+      </h3>
+      {members.length === 0 ? (
+        <p className="text-[12px] text-faint">
+          Aucun contact lié à l’équipe de ce candidat pour le moment.
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {members.map((member) => (
+            <li key={member.contactId}>
+              <Link
+                href={`/contacts?contact=${encodeURIComponent(member.contactId)}`}
+                prefetch={false}
+                className="block rounded-lg bg-elev p-3 ring-1 ring-inset ring-line transition hover:bg-elev/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                <p className="text-[12.5px] font-medium text-fg">
+                  {member.firstName} {member.lastName}
+                </p>
+                {member.role && <p className="mt-0.5 text-[11.5px] text-mut">{member.role}</p>}
+                {(member.title || member.institution) && (
+                  <p className="mt-0.5 text-[11px] text-faint">
+                    {[member.title, member.institution].filter(Boolean).join(" — ")}
+                  </p>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 function CandidatePoliticalLayer({
   profile,
