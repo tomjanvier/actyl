@@ -85,16 +85,12 @@ export function FeedbackInbox({ reports }: { reports: Report[] }) {
     });
   }
 
-  if (!reports.length) {
-    return <div className="px-4 py-10 text-center text-sm text-faint">Aucun signalement pour le moment.</div>;
-  }
-
   return (
     <div className="mx-auto max-w-5xl space-y-3 px-4 py-5 sm:px-7">
       {reports.map((report) => (
         <article key={report.id} className="rounded-xl border border-line bg-raised p-4 sm:p-5">
           <div className="flex flex-wrap items-start gap-3">
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-faint">
                 <span className="rounded-full bg-accent-soft px-2 py-1 font-medium text-accent-text">{categoryLabels[report.category] ?? report.category}</span>
                 <span>{report.status === "RESOLVED" ? "Résolu" : "Ouvert"}</span>
@@ -108,7 +104,7 @@ export function FeedbackInbox({ reports }: { reports: Report[] }) {
               <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-mut">{report.description}</p>
               <p className="mt-2 text-xs text-faint">Page : {report.pagePath ?? "non précisée"}</p>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex max-w-full flex-wrap items-center gap-2">
               {report.resolvehqTicketUrl ? (
                 <a href={report.resolvehqTicketUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-xs text-mut hover:bg-elev">
                   ResolveHQ <ExternalLink className="size-3.5" />

@@ -80,6 +80,7 @@ export async function submitFeedbackReport(formData: FormData): Promise<{
     },
     select: { id: true, title: true, description: true, expected: true, observed: true, steps: true, pagePath: true },
   });
+  revalidatePath("/admin");
   revalidatePath("/admin/support");
 
   const resolvehq = await createResolveHQTicket({
@@ -113,6 +114,7 @@ export async function resolveFeedbackReportAction(reportId: string): Promise<{ o
     data: { status: "RESOLVED" },
   });
   if (result.count !== 1) return { error: "Ce ticket est introuvable ou déjà traité." };
+  revalidatePath("/admin");
   revalidatePath("/admin/support");
   return { ok: true };
 }
