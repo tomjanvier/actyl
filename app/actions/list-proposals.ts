@@ -108,6 +108,8 @@ export async function proposeListChange(input: {
     },
   });
   invalidatePublicDirectory();
+  revalidatePath("/admin");
+  revalidatePath("/admin/propositions");
   revalidatePath("/lists");
   return { ok: true, duplicate: false };
 }
@@ -319,6 +321,8 @@ export async function approveListChangeProposalAction(proposalId: string) {
   });
 
   invalidatePublicDirectory();
+  revalidatePath("/admin");
+  revalidatePath("/admin/propositions");
   revalidatePath("/lists");
   revalidatePath("/contacts");
   return { ok: true };
@@ -333,6 +337,8 @@ export async function rejectListChangeProposalAction(proposalId: string) {
     data: { status: "REJECTED", reviewerId: session.user.id, reviewedAt: new Date() },
   });
   invalidatePublicDirectory();
+  revalidatePath("/admin");
+  revalidatePath("/admin/propositions");
   revalidatePath("/lists");
   return { ok: true };
 }
