@@ -34,7 +34,7 @@ function TabsTrigger({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-[12.5px] font-medium text-mut transition-all focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-hoverstrong data-[state=active]:text-fg data-[state=active]:shadow-sm [&_svg]:size-3.5",
+        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1 text-[12.5px] font-medium text-mut transition-[color,background-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-hoverstrong data-[state=active]:text-fg data-[state=active]:shadow-sm [&_svg]:size-3.5",
         className,
       )}
       {...props}
@@ -42,7 +42,12 @@ function TabsTrigger({
   );
 }
 
-const TabsContent = TabsPrimitive.Content;
+function TabsContent({
+  className,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  return <TabsPrimitive.Content className={cn("tab-panel", className)} {...props} />;
+}
 
 const Switch = ({
   className,

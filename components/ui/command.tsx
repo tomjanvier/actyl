@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Command as CommandPrimitive } from "cmdk";
 import { Search } from "lucide-react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 function Command({
@@ -24,15 +24,19 @@ function Command({
 function CommandDialog({
   open,
   onOpenChange,
+  onCloseAutoFocus,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
   children: React.ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="overflow-hidden p-0" hideClose>
+      <DialogContent className="overflow-hidden p-0" hideClose onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogTitle className="sr-only">Recherche et navigation</DialogTitle>
+        <DialogDescription className="sr-only">Recherchez une page, une campagne ou une action. Utilisez les flèches et Entrée pour naviguer.</DialogDescription>
         <Command
           filter={(value, search) =>
             value.toLowerCase().includes(search.toLowerCase()) ? 1 : 0

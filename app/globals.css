@@ -328,7 +328,15 @@ h3 {
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes tab-panel-in {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .tab-panel[data-state="active"] {
+    animation: tab-panel-in 120ms ease-out;
+  }
   .contact-search-results,
   .public-support-panel:popover-open {
     animation: anchored-panel-in 120ms ease-out both;
