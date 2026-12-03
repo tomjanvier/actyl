@@ -233,6 +233,32 @@ export async function rsvpEventAction(input: {
 
 // ── Tasks / follow-ups ───────────────────────────────────────────────────────
 
+export async function getTaskFormOptionsAction() {
+  const session = await getSession();
+  if (!session) throw new Error("Non authentifié");
+  if (!can(session.role, "task:edit")) throw new Error("Permission refusée");
+  const [members, contacts] = await Promise.all([
+    db.membership.findMany({
+      where: { workspaceId: session.workspaceId },
+      select: { user: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    db.contact.findMany({
+      where: { workspaceId: session.workspaceId },
+      orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
+      select: { id: true, firstName: true, lastName: true },
+      take: 500,
+    }),
+  ]);
+  return {
+    members: members.map(({ user }) => ({ userId: user.id, name: user.name })),
+    contacts: contacts.map((contact) => ({
+      id: contact.id,
+      name: `${contact.firstName} ${contact.lastName}`,
+    })),
+  };
+}
+
 export async function createTaskAction(
   _prev: unknown,
   formData: FormData,
@@ -246,7 +272,15 @@ export async function createTaskAction(
   const contactId = String(formData.get("contactId") ?? "");
   const dueDateRaw = String(formData.get("dueDate") ?? "");
   const assignedToId = String(formData.get("assignedToId") ?? "");
-  if (title.length < 3) return { error: "Intitulé requis" };
+  if (title.length < 3 || title.length > 200) return { error: "L’intitulé doit contenir entre 3 et 200 caractères." };
+  if (notes.length > 4000) return { error: "Les notes sont limitées à 4 000 caractères." };
+  if (contactId.length > 128 || assignedToId.length > 128) return { error: "Contact ou membre invalide." };
+  const dueDate = dueDateRaw ? new Date(dueDateRaw) : null;
+  if (dueDate && (!/^\d{4}-\d{2}-\d{2}$/.test(dueDateRaw)
+    || !Number.isFinite(dueDate.getTime())
+    || dueDate.toISOString().slice(0, 10) !== dueDateRaw)) {
+    return { error: "Échéance invalide." };
+  }
 
   const [contact, assignedMembership] = await Promise.all([
     contactId
@@ -267,7 +301,7 @@ export async function createTaskAction(
       contactId: contactId || null,
       assignedToId: assignedToId || session.user.id,
       createdById: session.user.id,
-      dueDate: dueDateRaw ? new Date(dueDateRaw) : null,
+      dueDate,
     },
   });
   revalidatePath("/tasks");
@@ -278,11 +312,14 @@ export async function toggleTaskDoneAction(taskId: string, done: boolean) {
   const session = await getSession();
   if (!session) throw new Error("Non authentifié");
   if (!can(session.role, "task:edit")) throw new Error("Permission refusée");
-  const task = await db.task.findFirst({
+  if (typeof taskId !== "string" || !taskId || taskId.length > 128 || typeof done !== "boolean") {
+    throw new Error("Tâche invalide");
+  }
+  const result = await db.task.updateMany({
     where: { id: taskId, workspaceId: session.workspaceId },
+    data: { done },
   });
-  if (!task) throw new Error("Tâche introuvable");
-  await db.task.update({ where: { id: taskId }, data: { done } });
+  if (!result.count) throw new Error("Tâche introuvable");
   revalidatePath("/tasks");
 }
 
@@ -290,11 +327,13 @@ export async function deleteTaskAction(taskId: string) {
   const session = await getSession();
   if (!session) throw new Error("Non authentifié");
   if (!can(session.role, "task:delete")) throw new Error("Permission refusée");
-  const task = await db.task.findFirst({
+  if (typeof taskId !== "string" || !taskId || taskId.length > 128) {
+    throw new Error("Tâche invalide");
+  }
+  const result = await db.task.deleteMany({
     where: { id: taskId, workspaceId: session.workspaceId },
   });
-  if (!task) throw new Error("Tâche introuvable");
-  await db.task.delete({ where: { id: taskId } });
+  if (!result.count) throw new Error("Tâche introuvable");
   revalidatePath("/tasks");
 }
 

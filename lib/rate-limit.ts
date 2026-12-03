@@ -38,10 +38,10 @@ export function rateLimit(
   const now = Date.now();
   sweep(now);
 
-  // Keep memory bounded even under IP-spoofing floods.
-  if (buckets.size >= MAX_BUCKETS) {
-    const firstKey = buckets.keys().next().value;
-    if (firstKey) buckets.delete(firstKey);
+  // Preserve existing limits when the table is full. Evicting a live bucket
+  // would let that client immediately start a fresh allowance.
+  if (!buckets.has(key) && buckets.size >= MAX_BUCKETS) {
+    return { allowed: false, retryAfterSec: Math.ceil(WINDOW_MS / 1000) };
   }
 
   const bucket = buckets.get(key) ?? { hits: [] };

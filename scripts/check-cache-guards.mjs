@@ -49,13 +49,16 @@ const params = { params: Promise.resolve({ id: 'list-a' }) };
   let session = null;
   let list = null;
   let allowed = true;
+  let lastContactWhere;
   const privateRoute = loadRoute('app/api/lists/[id]/available-contacts/route.ts', {
     'next/server': next,
     '@/lib/auth': { getSession: async () => session },
     '@/lib/constants': { can: () => allowed },
+    '@/lib/crm-filters': loadRoute('lib/crm-filters.ts', {}),
     '@/lib/db': { db: {
       sharedList: { findFirst: async ({ where }) => { assert.equal(where.workspaceId, 'workspace-a'); return list; } },
       contact: { findMany: async ({ where, take }) => {
+        lastContactWhere = where;
         assert.equal(where.workspaceId, 'workspace-a'); assert.equal(where.listItems.none.listId, 'list-a'); assert.equal(take, 51);
         return Array.from({ length: 51 }, (_, i) => ({ id: String(i) }));
       } },
@@ -72,5 +75,7 @@ const params = { params: Promise.resolve({ id: 'list-a' }) };
   allowed = true;
   const result = await (await privateRoute.GET(request(''), params)).json();
   assert.equal(result.rows.length, 50); assert.equal(result.hasMore, true);
+  await privateRoute.GET(request(new URLSearchParams({ q: '100%__' })), params);
+  assert.equal(lastContactWhere.AND[0].OR[0].firstName.contains, String.raw`100\%\_\_`);
   console.log('PASS: publication revoked after cache hit, CSV gate, invalid input, authentication, workspace scope, permission and private pagination.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -85,10 +85,11 @@ export default async function SettingsPage({
         },
       }),
       invitationsQuery,
-      db.apiToken.findMany({
+      session.role === "ADMIN" ? db.apiToken.findMany({
         where: { workspaceId: session.workspaceId },
         orderBy: { createdAt: "desc" },
-      }),
+        select: { id: true, name: true, prefix: true, revokedAt: true, lastUsedAt: true, createdAt: true },
+      }) : Promise.resolve([]),
       getSegmentsConfig(session.workspaceId),
       getNewsletterConfig(session.workspaceId),
       session.user.isSuperAdmin
