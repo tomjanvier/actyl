@@ -42,6 +42,7 @@ model Workspace {
   apiTokens    ApiToken[]
   supporters   Supporter[]
   campaignTeams CampaignTeam[]
+  contactRelations ContactRelation[]
   politicalPositions PoliticalPosition[]
   feedbackReports FeedbackReport[]
 
@@ -251,6 +252,8 @@ model Contact {
   listChangeProposals ListChangeProposal[]
   candidateForTeams CampaignTeam[]       @relation("CampaignCandidate")
   campaignTeamMemberships CampaignTeamMember[]
+  outgoingRelations ContactRelation[] @relation("ContactRelationSource")
+  incomingRelations ContactRelation[] @relation("ContactRelationTarget")
 
   @@unique([workspaceId, firstName, lastName, institution])
   @@index([workspaceId])
@@ -261,6 +264,21 @@ model Contact {
   @@unique([workspaceId, sourceSystem, sourceId])
   @@index([workspaceId, newsletterStatus])
   @@map("contacts")
+}
+
+model ContactRelation {
+  workspaceId      String
+  contactId        String
+  relatedContactId String
+  label            String
+
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  contact        Contact   @relation("ContactRelationSource", fields: [contactId], references: [id], onDelete: Cascade)
+  relatedContact Contact   @relation("ContactRelationTarget", fields: [relatedContactId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, contactId, relatedContactId])
+  @@index([workspaceId, relatedContactId])
+  @@map("contact_relations")
 }
 
 /// Les valeurs de segment suivent Contact.category. DECISION_MAKER correspond

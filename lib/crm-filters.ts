@@ -12,19 +12,24 @@ export function requestedPage(value?: string): number {
   return Number.isSafeInteger(page) && page > 0 && page <= 10000 ? page : 1;
 }
 
+// Les caractères de LIKE sont recherchés comme du texte saisi.
+export function literalSearchTerm(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 // Chaque terme peut porter sur un champ différent, par exemple prénom + nom.
 export function contactSearchWhere(filters: ContactFilters, newsletterEnabled: boolean): Prisma.ContactWhereInput {
   return {
     ...(filters.q && { AND: filters.q.split(/\s+/).map(term => ({
       OR: ["firstName", "lastName", "title", "institution", "party", "region", "email", "bio"].map(field => ({
-        [field]: { contains: term, mode: "insensitive" },
+        [field]: { contains: literalSearchTerm(term), mode: "insensitive" },
       })),
     })) }),
     ...(filters.level && { level: filters.level }),
     ...(filters.stance && { stance: filters.stance }),
     ...(filters.party && { party: filters.party }),
     ...(filters.institution && { institution: filters.institution }),
-    ...(filters.theme && { themes: { contains: filters.theme, mode: "insensitive" } }),
+    ...(filters.theme && { themes: { contains: literalSearchTerm(filters.theme), mode: "insensitive" } }),
     ...(newsletterEnabled && filters.newsletter && {
       newsletterStatus: filters.newsletter === "SYNCED" ? { not: null } : filters.newsletter,
     }),

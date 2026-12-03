@@ -16,6 +16,7 @@ import { getSignupMode } from "@/lib/signup-mode";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { createHash } from "node:crypto";
+import { safeReturnPath } from "@/lib/safe-return-path";
 
 const signUpSchema = z.object({
   name: z.string().min(2, "Nom trop court"),
@@ -204,16 +205,8 @@ export async function signInAction(
     console.error("[signInAction]", signInStage, detail.slice(0, 500));
     return { error: "Service temporairement indisponible, veuillez réessayer." };
   }
-  redirect(safeNext(formData.get("next")));
-}
-
-/** Autorise uniquement les redirections relatives de même origine. */
-function safeNext(next: FormDataEntryValue | null): string {
-  const n = String(next ?? "/contacts");
-  if (!n.startsWith("/") || n.startsWith("//") || n.includes("\\")) {
-    return "/contacts";
-  }
-  return n;
+  const next = formData.get("next");
+  redirect(safeReturnPath(typeof next === "string" ? next : null, "/contacts"));
 }
 
 export async function signOutAction() {

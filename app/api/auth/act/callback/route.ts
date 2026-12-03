@@ -1,3 +1,4 @@
+import { safeReturnPath } from "@/lib/safe-return-path";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
@@ -12,7 +13,6 @@ import {
   getActDiscovery,
   getActSsoConfig,
   mapActRoles,
-  safeNextPath,
 } from "@/lib/act-sso";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
   const jar = await cookies();
   const expectedState = jar.get(ACT_SSO_STATE_COOKIE)?.value;
   const verifier = jar.get(ACT_SSO_VERIFIER_COOKIE)?.value;
-  const next = safeNextPath(jar.get(ACT_SSO_NEXT_COOKIE)?.value);
+  const next = safeReturnPath(jar.get(ACT_SSO_NEXT_COOKIE)?.value, "/");
   // État à usage unique dans tous les cas.
   jar.delete(ACT_SSO_STATE_COOKIE);
   jar.delete(ACT_SSO_VERIFIER_COOKIE);

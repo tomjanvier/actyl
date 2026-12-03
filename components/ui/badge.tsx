@@ -64,6 +64,7 @@ function EntityAvatar({
         src={photoUrl}
         alt={name}
         loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         className={cn(
           "inline-flex shrink-0 select-none items-center justify-center rounded-lg object-cover ring-1 ring-inset ring-line",

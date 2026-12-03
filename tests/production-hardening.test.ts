@@ -1,11 +1,19 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { createResolveHQTicket } from "../lib/feedback-resolvehq-core";
+import { safeReturnPath } from "../lib/safe-return-path";
 import { feedbackRetryDelayMs } from "../lib/feedback-retry-policy";
 import {
   expectedTurnstileHostname,
   isValidTurnstileResult,
 } from "../lib/turnstile-validation";
+
+test("sign-in return paths stay local and preserve filters and fragments", () => {
+  assert.equal(safeReturnPath("/contacts?institution=Club+21#liste", "/"), "/contacts?institution=Club+21#liste");
+  assert.equal(safeReturnPath("https://example.test/contacts", "/contacts"), "/contacts");
+  assert.equal(safeReturnPath("//example.test/contacts", "/contacts"), "/contacts");
+  assert.equal(safeReturnPath(null, "/"), "/");
+});
 
 test("Turnstile hostname uses the configured HTTPS app origin", () => {
   assert.equal(

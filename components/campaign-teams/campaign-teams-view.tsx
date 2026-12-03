@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { contactHref } from "@/lib/contact-links";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import {
@@ -221,7 +222,7 @@ function CampaignTeamCard({
     compact ? 3 : expanded ? team.members.length : 5,
   );
   const candidateHref = team.candidateContactId
-    ? `/contacts?contact=${encodeURIComponent(team.candidateContactId)}`
+    ? contactHref(team.candidateContactId)
     : null;
 
   return (
@@ -229,7 +230,7 @@ function CampaignTeamCard({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           {candidateHref ? (
-            <Link href={candidateHref} className="truncate text-[14px] font-semibold text-fg hover:underline">
+            <Link href={candidateHref} prefetch={false} className="truncate text-[14px] font-semibold text-fg hover:underline">
               {team.candidateName}
             </Link>
           ) : (
@@ -249,7 +250,7 @@ function CampaignTeamCard({
       <div className="mt-3 flex flex-wrap gap-2">
         {candidateHref && (
           <Button variant="outline" size="sm" asChild>
-            <Link href={candidateHref}>Ouvrir la fiche</Link>
+            <Link href={candidateHref} prefetch={false}>Ouvrir la fiche</Link>
           </Button>
         )}
         {team.programUrl && (
@@ -280,7 +281,8 @@ function CampaignTeamCard({
             />
             <div className="min-w-0 flex-1">
               <Link
-                href={`/contacts?contact=${encodeURIComponent(member.contact.id)}`}
+                href={contactHref(member.contact.id)}
+                prefetch={false}
                 className="block truncate text-[12px] font-medium text-fg hover:underline"
               >
                 {member.contact.firstName} {member.contact.lastName}

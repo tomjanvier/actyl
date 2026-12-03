@@ -1,3 +1,4 @@
+import { safeReturnPath } from "@/lib/safe-return-path";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import {
@@ -10,7 +11,6 @@ import {
   newState,
   newVerifier,
   pkceChallenge,
-  safeNextPath,
   stateCookieOptions,
 } from "@/lib/act-sso";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Act injoignable (découverte OIDC)." }, { status: 502 });
   }
   const url = new URL(request.url);
-  const next = safeNextPath(url.searchParams.get("next"));
+  const next = safeReturnPath(url.searchParams.get("next"), "/");
   const state = newState();
   const verifier = newVerifier();
 

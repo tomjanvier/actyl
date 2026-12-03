@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { CONTACT_FILTER_KEYS, type ContactFilters } from "@/lib/crm-filters";
 import { useRouter } from "next/navigation";
 import {
@@ -24,7 +26,8 @@ import {
   STANCES,
   STANCE_META,
 } from "@/lib/constants";
-import type { CandidateProfile, ContactRow } from "@/components/contacts/types";
+import type { DirectoryContact } from "@/components/contacts/types";
+import { contactHref } from "@/lib/contact-links";
 import type { CustomFieldLite } from "@/components/contacts/types";
 import {
   Table,
@@ -33,10 +36,9 @@ import {
   EmptyState,
   Button,
 } from "@/components/contacts/table-parts";
-import { ContactDrawer } from "@/components/contacts/contact-drawer";
 import { EntityAvatar } from "@/components/ui/badge";
+import { ContactDirectorySearch } from "@/components/contacts/contact-directory-search";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/filter-bar";
-import { CreateContactDialog } from "@/components/contacts/create-contact-dialog";
 import { PaginationBar } from "@/components/ui/pagination";
 import {
   subscribeContactsAction,
@@ -44,6 +46,11 @@ import {
   syncContactsNewsletterStatusAction,
 } from "@/app/actions/newsletter";
 import { deleteContactsAction, moveContactsToListAction } from "@/app/actions/contacts";
+
+const CreateContactDialog = dynamic(
+  () => import("@/components/contacts/create-contact-dialog").then((module) => module.CreateContactDialog),
+  { loading: () => <p role="status" className="fixed bottom-4 right-4 rounded-lg bg-raised px-4 py-2 text-sm text-faint shadow">Chargement du formulaire…</p> },
+);
 
 export const NEWSLETTER_META: Record<string, { label: string; badge: string; dot: string }> = {
   SUBSCRIBED: {
@@ -74,9 +81,6 @@ export function ContactsView({
   parties,
   institutions,
   fields,
-  notes,
-  orgNotes,
-  privateData,
   canEdit,
   canDelete,
   canNewsletter = false,
@@ -86,10 +90,6 @@ export function ContactsView({
   activeListId = "",
   onlyUnlisted = false,
   formerMandate = false,
-  initialContactId = null,
-  candidateProfiles = {},
-  politicalGroups = [],
-  canAddPoliticalPosition = false,
   pagination,
   activeCommission = "",
 }: {
@@ -97,27 +97,8 @@ export function ContactsView({
   parties: string[];
   institutions: string[];
   activeCommission?: string;
-  contacts: ContactRow[];
+  contacts: DirectoryContact[];
   fields: CustomFieldLite[];
-  notes: Array<{
-    id: string;
-    contactId: string;
-    body: string;
-    pinned: boolean;
-    createdAt: string;
-  }>;
-  orgNotes: Array<{
-    id: string;
-    contactId: string;
-    authorName: string;
-    body: string;
-    pinned: boolean;
-    createdAt: string;
-  }>;
-  privateData: Record<
-    string,
-    { rating: number | null; tags: string; status: string }
-  >;
   canEdit: boolean;
   canDelete: boolean;
   canNewsletter?: boolean;
@@ -127,14 +108,9 @@ export function ContactsView({
   activeListId?: string;
   onlyUnlisted?: boolean;
   formerMandate?: boolean;
-  initialContactId?: string | null;
-  candidateProfiles?: Record<string, CandidateProfile>;
-  politicalGroups?: Array<{ id: string; name: string; color: string }>;
-  canAddPoliticalPosition?: boolean;
   pagination?: { page: number; pageCount: number; total: number };
 }) {
   const router = useRouter();
-  const [query, setQuery] = useState(filters.q);
   const [levelFilter, setLevelFilter] = useState<string>(filters.level);
   const [stanceFilter, setStanceFilter] = useState<string>(filters.stance);
   const [partyFilter, setPartyFilter] = useState<string>(filters.party);
@@ -148,7 +124,6 @@ export function ContactsView({
   const [moveBusy, setMoveBusy] = useState(false);
   const [moveListId, setMoveListId] = useState("");
   const [nlBusy, setNlBusy] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -161,15 +136,6 @@ export function ContactsView({
       window.history.replaceState(null, "", params.size ? `/contacts?${params}` : "/contacts");
     }
   }, []);
-
-  useEffect(() => {
-    if (
-      initialContactId &&
-      contacts.some((contact) => contact.id === initialContactId)
-    ) {
-      setSelectedId(initialContactId);
-    }
-  }, [contacts, initialContactId]);
 
   function changeList(listId: string) {
     const params = new URLSearchParams(window.location.search);
@@ -244,7 +210,106 @@ export function ContactsView({
   // Les résultats et les facettes sont calculés sur toute la base côté serveur.
   const filtered = contacts;
 
-  function applyFilters() {
+  const firstField = fields[0];
+  // La saisie dans les filtres et l’ouverture d’une fiche ne modifient pas les lignes.
+  const contactRows = useMemo(() =>
+    filtered.map((c) => {
+      const stance = STANCE_META[c.stance as keyof typeof STANCE_META];
+      const level = LEVEL_META[c.level as keyof typeof LEVEL_META];
+      const tags = c.privateTags;
+      const href = contactHref(c.id);
+      return (
+        <tr
+          key={c.id}
+          onClick={(event) => {
+            if (!(event.target as Element).closest("a, button, input")) {
+              event.currentTarget.querySelector("a")?.focus({ preventScroll: true });
+              router.push(href, { scroll: false });
+            }
+          }}
+          className={cn("cursor-pointer focus-visible:bg-hover", checked.has(c.id) && "bg-accent-soft")}
+        >
+          {(newsletterEnabled || canDelete) && (
+            <td onClick={(e) => e.stopPropagation()}>
+              <input
+                type="checkbox"
+                checked={checked.has(c.id)}
+                disabled={newsletterEnabled && !canDelete && !c.email}
+                onChange={() =>
+                  setChecked((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(c.id)) next.delete(c.id);
+                    else next.add(c.id);
+                    return next;
+                  })
+                }
+                title={c.email || canDelete ? "" : "Pas d'email sur cette fiche"}
+                aria-label={`Sélectionner ${fullName(c)}`}
+                className="size-3.5 accent-coral-500 disabled:opacity-30"
+              />
+            </td>
+          )}
+          <td>
+            <div className="flex items-center gap-2.5">
+              <EntityAvatar name={fullName(c)} color={c.avatarColor} size="sm" photoUrl={c.photoUrl} />
+              <div className="min-w-0">
+                <Link href={href} prefetch={false} scroll={false} className="block truncate font-medium text-fg hover:underline">
+                  {fullName(c)}
+                </Link>
+                {tags && (
+                  <p className="truncate text-[11px] text-accent-text">
+                    🔖 {tags.split(",")[0]}
+                  </p>
+                )}
+              </div>
+            </div>
+          </td>
+          <td>
+            <p className="truncate text-mut">
+              {c.title ?? "—"}
+              {c.institution && (
+                <span className="text-faint"> · {c.institution}</span>
+              )}
+            </p>
+          </td>
+          <td><span className="truncate">{c.party ?? "—"}</span></td>
+          <td>
+            <span className="rounded-md bg-elev px-1.5 py-0.5 text-[11px] text-mut ring-1 ring-inset ring-line">
+              {level?.short ?? c.level}
+            </span>
+          </td>
+          <td>
+            {stance && (
+              <span className={cn("inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset", stance.badge)}>
+                <span className={cn("size-1.5 rounded-full", stance.dot)} />
+                {stance.label}
+              </span>
+            )}
+          </td>
+          <td>
+            <InfluenceDots score={c.influenceScore} />
+          </td>
+          {newsletterEnabled && (
+            <td>
+              <NewsletterBadge status={c.newsletterStatus ?? null} />
+            </td>
+          )}
+          <td>
+            <span className="tabular-nums text-faint">{c.emailsReceived || "—"}</span>
+          </td>
+          {firstField && (
+            <td>
+              <CustomCell field={firstField} value={c.customValues[firstField.id] ?? ""} />
+            </td>
+          )}
+        </tr>
+      );
+    }),
+    [filtered, checked, newsletterEnabled, canDelete, firstField, router],
+  );
+
+  function applyFilters(form: HTMLFormElement) {
+    const query = String(new FormData(form).get("q") ?? "");
     const params = new URLSearchParams(window.location.search);
     const values = { q: query, level: levelFilter, stance: stanceFilter, party: partyFilter, institution: institutionFilter, theme: themeQuery, newsletter: newsletterFilter };
     for (const key of CONTACT_FILTER_KEYS) {
@@ -257,7 +322,10 @@ export function ContactsView({
   }
 
   // ── Actions groupées de newsletter lorsque le module est actif ──
-  const selectableIds = filtered.filter((c) => !newsletterEnabled || !!c.email).map((c) => c.id);
+  const selectableIds = useMemo(
+    () => filtered.filter((c) => !newsletterEnabled || !!c.email).map((c) => c.id),
+    [filtered, newsletterEnabled],
+  );
   const allChecked = selectableIds.length > 0 && selectableIds.every((id) => checked.has(id));
 
   function toggleAllNewsletter() {
@@ -305,7 +373,6 @@ export function ContactsView({
     }
   }
 
-  const selected = contacts.find((c) => c.id === selectedId) ?? null;
   const activeFilterCount = [
     activeListId,
     onlyUnlisted,
@@ -361,15 +428,11 @@ export function ContactsView({
     <div className="flex min-h-[calc(100vh-89px)] min-w-0 flex-col overflow-hidden">
       {/* Barre d'outils */}
       <FilterBar>
-        <form onSubmit={(event) => { event.preventDefault(); applyFilters(); }} className="flex w-full min-w-0 flex-wrap items-center gap-2" aria-label="Filtres de l’annuaire">
+        <form onSubmit={(event) => { event.preventDefault(); applyFilters(event.currentTarget); }} aria-busy={isPending} className="flex w-full min-w-0 flex-wrap items-center gap-2" aria-label="Filtres de l’annuaire">
         <div className="flex w-full min-w-0 items-center gap-2">
-        <SearchField
-          id="contacts-search"
-          value={query}
-          onValueChange={setQuery}
-          placeholder="Rechercher un décideur…"
-          hint="/"
-          width="min-w-0 flex-1 sm:w-80 sm:flex-none"
+        <ContactDirectorySearch
+          initialQuery={filters.q}
+          onOpen={(id) => router.push(contactHref(id), { scroll: false })}
         />
         <Button type="submit" size="sm" disabled={isPending} className="md:hidden" aria-label="Rechercher dans le répertoire">
           {isPending ? <Loader2 className="animate-spin" /> : <Search />}
@@ -641,106 +704,11 @@ export function ContactsView({
                 <th className="w-[90px]">Influence</th>
                 {newsletterEnabled && <th className="w-[110px]">Newsletter</th>}
                 <th className="w-[70px]">✉️ reçus</th>
-                {fields.filter((f) => f.id).slice(0, 1).map((f) => (
-                  <th key={f.id} className="w-[160px]">{f.label}</th>
-                ))}
+                {firstField && <th className="w-[160px]">{firstField.label}</th>}
               </tr>
             </THead>
             <TBody>
-              {filtered.map((c) => {
-                const stance = STANCE_META[c.stance as keyof typeof STANCE_META];
-                const level = LEVEL_META[c.level as keyof typeof LEVEL_META];
-                const priv = privateData[c.id];
-                return (
-                  <tr
-                    key={c.id}
-                    onClick={() => setSelectedId(c.id)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        setSelectedId(c.id);
-                      }
-                    }}
-                    tabIndex={0}
-                    aria-label={`Ouvrir la fiche de ${fullName(c)}`}
-                    className={cn("cursor-pointer focus-visible:bg-hover", checked.has(c.id) && "bg-accent-soft")}
-                  >
-                    {(newsletterEnabled || canDelete) && (
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={checked.has(c.id)}
-                          disabled={newsletterEnabled && !canDelete && !c.email}
-                          onChange={() =>
-                            setChecked((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(c.id)) next.delete(c.id);
-                              else next.add(c.id);
-                              return next;
-                            })
-                          }
-                          title={c.email || canDelete ? "" : "Pas d'email sur cette fiche"}
-                          aria-label={`Sélectionner ${fullName(c)}`}
-                          className="size-3.5 accent-coral-500 disabled:opacity-30"
-                        />
-                      </td>
-                    )}
-                    <td>
-                      <div className="flex items-center gap-2.5">
-                        <EntityAvatar name={fullName(c)} color={c.avatarColor} size="sm" photoUrl={c.photoUrl} />
-                        <div className="min-w-0">
-                          <p className="truncate font-medium text-fg">
-                            {fullName(c)}
-                          </p>
-                          {priv?.tags && (
-                            <p className="truncate text-[11px] text-accent-text">
-                              🔖 {priv.tags.split(",")[0]}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <p className="truncate text-mut">
-                        {c.title ?? "—"}
-                        {c.institution && (
-                          <span className="text-faint"> · {c.institution}</span>
-                        )}
-                      </p>
-                    </td>
-                    <td><span className="truncate">{c.party ?? "—"}</span></td>
-                    <td>
-                      <span className="rounded-md bg-elev px-1.5 py-0.5 text-[11px] text-mut ring-1 ring-inset ring-line">
-                        {level?.short ?? c.level}
-                      </span>
-                    </td>
-                    <td>
-                      {stance && (
-                        <span className={cn("inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset", stance.badge)}>
-                          <span className={cn("size-1.5 rounded-full", stance.dot)} />
-                          {stance.label}
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      <InfluenceDots score={c.influenceScore} />
-                    </td>
-                    {newsletterEnabled && (
-                      <td>
-                        <NewsletterBadge status={c.newsletterStatus ?? null} />
-                      </td>
-                    )}
-                    <td>
-                      <span className="tabular-nums text-faint">{c.emailsReceived || "—"}</span>
-                    </td>
-                    {fields.slice(0, 1).map((f) => (
-                      <td key={f.id}>
-                        <CustomCell field={f} value={c.customValues[f.id] ?? ""} />
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
+              {contactRows}
             </TBody>
           </Table>
           </div>
@@ -757,30 +725,13 @@ export function ContactsView({
         )}
       </div>
 
-      <ContactDrawer
-        contact={selected}
-        fields={fields}
-        myNotes={notes.filter((n) => n.contactId === selectedId)}
-        orgNotes={orgNotes.filter((n) => n.contactId === selectedId)}
-        myPrivateData={selectedId ? privateData[selectedId] : undefined}
-        canEdit={canEdit}
-        canDelete={canDelete}
-        candidateProfile={selectedId ? candidateProfiles[selectedId] : undefined}
-        politicalGroups={politicalGroups}
-        canAddPoliticalPosition={canAddPoliticalPosition}
-        open={!!selected}
-        onOpenChange={(o) => !o && setSelectedId(null)}
-        onDeleted={() => {
-          setSelectedId(null);
-          startTransition(() => router.refresh());
-        }}
-      />
-
-      <CreateContactDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        extendedDirectory={extendedDirectory}
-      />
+      {createOpen && (
+        <CreateContactDialog
+          open={createOpen}
+          onOpenChange={setCreateOpen}
+          extendedDirectory={extendedDirectory}
+        />
+      )}
 
       {isPending && (
         <div className="fixed bottom-4 right-4 rounded-full bg-white/10 px-3 py-1.5 text-xs text-mut backdrop-blur">

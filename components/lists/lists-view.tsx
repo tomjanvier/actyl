@@ -1,10 +1,12 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, Globe, Trash2, Users, X, Code2, Tag, Download, Pin } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { contactHref } from "@/lib/contact-links";
 import { fullName } from "@/components/lists/shared";
 import type { ContactLite, ListWithItems } from "@/components/lists/shared";
 import {
@@ -187,19 +189,15 @@ export function ListsView({
                   size="sm"
                   photoUrl={contact.photoUrl}
                 />
-                <button
-                  type="button"
-                  onClick={() =>
-                    router.push(
-                      `/contacts?list=${encodeURIComponent(list.id)}&contact=${encodeURIComponent(contact.id)}`,
-                    )
-                  }
+                <Link
+                  href={contactHref(contact.id)}
+                  prefetch={false}
                   className="min-w-0 flex-1 truncate text-left text-[12.5px] text-mut hover:text-fg"
                   title="Ouvrir et modifier la fiche contact"
                 >
                   {fullName(contact)}
                   <span className="text-faint"> · {contact.title ?? contact.institution ?? "—"}</span>
-                </button>
+                </Link>
                 {contact.commissions?.length ? <span title={contact.commissions.join(" · ")} className="hidden max-w-40 truncate rounded-md bg-elev px-2 py-1 text-[11px] text-mut sm:block">{contact.commissions.join(" · ")}</span> : null}
                 {/* Valeurs des attributs propres à la liste. */}
                 {(list.attributes ?? []).slice(0, 2).map((a) => {

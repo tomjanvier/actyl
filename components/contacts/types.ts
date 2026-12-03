@@ -27,13 +27,34 @@ export type ContactRow = {
   linkedin: string | null;
   website: string | null;
   avatarColor: string;
-  createdAt: string;
   updatedAt: string;
-  // Statut EmailOctopus présent lorsque le module newsletter est actif.
-  newsletterStatus?: string | null;
-  newsletterSyncedAt?: string | null;
   customValues: Record<string, string>;
+};
+
+export type DirectoryContact = Pick<ContactRow,
+  "id" | "firstName" | "lastName" | "title" | "institution" | "party" |
+  "level" | "stance" | "influenceScore" | "email" | "phone" | "region" |
+  "photoUrl" | "avatarColor" | "customValues"
+> & {
+  newsletterStatus?: string | null;
   emailsReceived: number;
+  privateTags: string | null;
+};
+
+export type ContactCard = Pick<ContactRow,
+  "id" | "firstName" | "lastName" | "title" | "institution" | "photoUrl" | "avatarColor"
+>;
+
+export type ContactLink = {
+  key: string;
+  contact: ContactCard;
+  label: string;
+};
+
+export type ContactRelations = {
+  isCandidate: boolean;
+  team: ContactLink[];
+  related: ContactLink[];
 };
 
 export type MyNote = {

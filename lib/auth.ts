@@ -84,30 +84,35 @@ export type SessionContext = {
 
 // Request-scoped only: never share membership or user data between visitors.
 export const getUserMemberships = cache(async (userId: string) => {
-  const memberships = await db.membership.findMany({
-    where: { userId },
-    select: { id: true, userId: true, workspaceId: true, role: true, createdAt: true },
-    orderBy: { createdAt: "asc" },
-  });
-
-  // Neon HTTP cannot wrap relation includes in a transaction; load each side
-  // with independent queries so session reads work on Workers.
-  const resolved = await Promise.all(
-    memberships.map(async (membership) => {
-      const [user, workspace] = await Promise.all([
-        db.user.findUnique({
-          where: { id: membership.userId },
-          select: { id: true, email: true, name: true, jobTitle: true, isSuperAdmin: true },
-        }),
-        db.workspace.findUnique({
-          where: { id: membership.workspaceId },
-          select: { id: true, name: true, slug: true, logoEmoji: true },
-        }),
-      ]);
-      return user && workspace ? { ...membership, user, workspace } : null;
-    }),
-  );
-  return resolved.filter((membership) => membership !== null);
+  // One statement keeps authentication to one Neon HTTP round trip.
+  const rows = await db.$queryRaw<Array<{
+    id: string;
+    userId: string;
+    workspaceId: string;
+    role: string;
+    createdAt: Date;
+    email: string;
+    userName: string;
+    jobTitle: string | null;
+    isSuperAdmin: boolean;
+    workspaceName: string;
+    workspaceSlug: string;
+    logoEmoji: string;
+  }>>`
+    SELECT m."id", m."userId", m."workspaceId", m."role", m."createdAt",
+           u."email", u."name" AS "userName", u."jobTitle", u."isSuperAdmin",
+           w."name" AS "workspaceName", w."slug" AS "workspaceSlug", w."logoEmoji"
+    FROM "memberships" m
+    JOIN "User" u ON u."id" = m."userId"
+    JOIN "workspaces" w ON w."id" = m."workspaceId"
+    WHERE m."userId" = ${userId}
+    ORDER BY m."createdAt" ASC
+  `;
+  return rows.map(({ email, userName, jobTitle, isSuperAdmin, workspaceName, workspaceSlug, logoEmoji, ...membership }) => ({
+    ...membership,
+    user: { id: membership.userId, email, name: userName, jobTitle, isSuperAdmin },
+    workspace: { id: membership.workspaceId, name: workspaceName, slug: workspaceSlug, logoEmoji },
+  }));
 });
 
 async function readSession(): Promise<SessionContext | null> {
