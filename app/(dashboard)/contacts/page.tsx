@@ -102,68 +102,47 @@ export default async function ContactsPage({
 
   const where = { ...baseWhere, ...contactSearchWhere(filters, newsletterEnabled) };
   const loadContacts = (page: number) => db.contact.findMany({
-        where,
-        orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
-        take: PAGE_SIZE,
-        skip: (page - 1) * PAGE_SIZE,
-        select: {
-          id: true,
-          firstName: true,
-          lastName: true,
-          email: true,
-          phone: true,
-          title: true,
-          institution: true,
-          party: true,
-          region: true,
-          level: true,
-          stance: true,
-          influenceScore: true,
-          photoUrl: true,
-          avatarColor: true,
-          newsletterStatus: newsletterEnabled ? true : false,
-          customValues: {
-            select: { fieldId: true, value: true },
-          },
-        },
-      });
+    where,
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
+    take: PAGE_SIZE,
+    skip: (page - 1) * PAGE_SIZE,
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      phone: true,
+      title: true,
+      institution: true,
+      party: true,
+      region: true,
+      level: true,
+      stance: true,
+      influenceScore: true,
+      photoUrl: true,
+      avatarColor: true,
+      newsletterStatus: newsletterEnabled,
+      customValues: { select: { fieldId: true, value: true } },
+      privateData: {
+        where: { userId: session.user.id },
+        select: { tags: true },
+      },
+      _count: { select: { receivedEmails: true } },
+    },
+  });
   const [requestedContacts, total, facets] = await Promise.all([
-      loadContacts(requested),
-      db.contact.count({ where }),
-      db.contact.groupBy({
-        by: ["party", "institution"],
-        where: baseWhere,
-      }),
-    ]);
+    loadContacts(requested),
+    db.contact.count({ where }),
+    db.contact.groupBy({ by: ["party", "institution"], where: baseWhere }),
+  ]);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(requested, pageCount);
   const contacts = page === requested ? requestedContacts : await loadContacts(page);
-
-  const contactIds = contacts.map((contact) => contact.id);
-  const [privateTags, emailCounts] = contactIds.length
-    ? await Promise.all([
-        db.contactPrivateData.findMany({
-          where: { userId: session.user.id, contactId: { in: contactIds } },
-          select: { contactId: true, tags: true },
-        }),
-        db.sentEmail.groupBy({
-          by: ["contactId"],
-          where: { contactId: { in: contactIds } },
-          _count: { id: true },
-        }),
-      ])
-    : [[], []] as const;
-
-  const emailCountMap = new Map(
-    emailCounts.map((row) => [row.contactId, row._count.id]),
-  );
-
-  const serialized = contacts.map((c) => ({
-    ...c,
-    customValues: Object.fromEntries(
-      c.customValues.map((cv) => [cv.fieldId, cv.value ?? ""]),
-    ),
-    emailsReceived: emailCountMap.get(c.id) ?? 0,
+  const serialized = contacts.map(({ customValues, privateData, _count, ...contact }) => ({
+    ...contact,
+    customValues: Object.fromEntries(customValues.map(({ fieldId, value }) => [fieldId, value ?? ""])),
+    emailsReceived: _count.receivedEmails,
+    privateTags: privateData[0]?.tags ?? null,
   }));
 
   return (
@@ -197,7 +176,6 @@ export default async function ContactsPage({
         activeCommission={activeCommission}
         contacts={serialized}
         fields={fields}
-        privateTags={Object.fromEntries(privateTags.map(({ contactId, tags }) => [contactId, tags]))}
         canEdit={can(session.role, "contact:create")}
         canDelete={can(session.role, "campaign:delete")}
         canNewsletter={can(session.role, "email:send")}

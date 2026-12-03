@@ -42,7 +42,7 @@ function DialogContent({
       >
         {children}
         {!hideClose && (
-          <DialogPrimitive.Close className="absolute right-3.5 top-3.5 rounded-md p-1 text-faint transition-colors hover:bg-elev hover:text-mut focus:outline-none">
+          <DialogPrimitive.Close className="absolute right-3.5 top-3.5 flex size-11 items-center justify-center rounded-md text-faint transition-colors hover:bg-elev hover:text-mut focus-visible:ring-2 focus-visible:ring-accent-ring sm:size-8">
             <X className="size-4" />
             <span className="sr-only">Fermer</span>
           </DialogPrimitive.Close>
@@ -83,7 +83,7 @@ function SlideOver({
           )}
         >
           <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
-          <DialogPrimitive.Close className="absolute right-4 top-4 z-10 rounded-md p-1.5 text-faint transition-colors hover:bg-elev hover:text-fg focus:outline-none focus:ring-2 focus:ring-accent-ring">
+          <DialogPrimitive.Close className="absolute right-3 top-3 z-10 flex size-11 items-center justify-center rounded-md text-faint transition-colors hover:bg-elev hover:text-fg focus-visible:ring-2 focus-visible:ring-accent-ring">
             <X className="size-4" />
             <span className="sr-only">Fermer</span>
           </DialogPrimitive.Close>

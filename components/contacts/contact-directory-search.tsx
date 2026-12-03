@@ -9,11 +9,11 @@ import type { ContactCard } from "@/components/contacts/types";
 
 type Suggestions = { query: string; rows: ContactCard[]; failed?: boolean };
 
-export function ContactDirectorySearch({ value, onChange, onOpen }: {
-  value: string;
-  onChange: (value: string) => void;
+export function ContactDirectorySearch({ initialQuery, onOpen }: {
+  initialQuery: string;
   onOpen: (id: string) => void;
 }) {
+  const [value, setValue] = useState(initialQuery);
   const [expanded, setExpanded] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
   const [suggestions, setSuggestions] = useState<Suggestions>();
@@ -21,6 +21,7 @@ export function ContactDirectorySearch({ value, onChange, onOpen }: {
   const open = expanded && query.length >= 2 && query.length <= 100;
   const result = suggestions?.query === query ? suggestions : undefined;
   const rows = result?.rows ?? [];
+  const activeId = open && rows[highlighted] ? `contact-suggestion-${rows[highlighted].id}` : undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -42,6 +43,10 @@ export function ContactDirectorySearch({ value, onChange, onOpen }: {
     };
   }, [open, query]);
 
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
+
   function select(contact: ContactCard) {
     setExpanded(false);
     setHighlighted(-1);
@@ -52,11 +57,12 @@ export function ContactDirectorySearch({ value, onChange, onOpen }: {
     <div className="relative min-w-0 flex-1 sm:max-w-sm">
       <SearchField
         id="contacts-search"
+        name="q"
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={open ? "contact-search-results" : undefined}
-        aria-activedescendant={open && rows[highlighted] ? `contact-suggestion-${rows[highlighted].id}` : undefined}
+        aria-activedescendant={activeId}
         value={value}
         autoComplete="off"
         placeholder="Nom, fonction ou organisation…"
@@ -66,7 +72,7 @@ export function ContactDirectorySearch({ value, onChange, onOpen }: {
         onFocus={() => setExpanded(true)}
         onBlur={() => { setExpanded(false); setHighlighted(-1); }}
         onValueChange={(next) => {
-          onChange(next);
+          setValue(next);
           setHighlighted(-1);
           setExpanded(true);
         }}
@@ -91,7 +97,7 @@ export function ContactDirectorySearch({ value, onChange, onOpen }: {
         }}
       />
       {open && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-line bg-raised shadow-lg">
+        <div className="contact-search-results absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl border border-line bg-raised shadow-lg">
           <ul id="contact-search-results" role="listbox" aria-label="Suggestions de contacts" className="max-h-72 overflow-y-auto p-1">
             {rows.map((contact, index) => (
               <li

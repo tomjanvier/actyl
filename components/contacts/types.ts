@@ -38,6 +38,7 @@ export type DirectoryContact = Pick<ContactRow,
 > & {
   newsletterStatus?: string | null;
   emailsReceived: number;
+  privateTags: string | null;
 };
 
 export type ContactCard = Pick<ContactRow,

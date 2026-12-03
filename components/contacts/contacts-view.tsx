@@ -81,7 +81,6 @@ export function ContactsView({
   parties,
   institutions,
   fields,
-  privateTags,
   canEdit,
   canDelete,
   canNewsletter = false,
@@ -100,7 +99,6 @@ export function ContactsView({
   activeCommission?: string;
   contacts: DirectoryContact[];
   fields: CustomFieldLite[];
-  privateTags: Record<string, string | null>;
   canEdit: boolean;
   canDelete: boolean;
   canNewsletter?: boolean;
@@ -113,7 +111,6 @@ export function ContactsView({
   pagination?: { page: number; pageCount: number; total: number };
 }) {
   const router = useRouter();
-  const [query, setQuery] = useState(filters.q);
   const [levelFilter, setLevelFilter] = useState<string>(filters.level);
   const [stanceFilter, setStanceFilter] = useState<string>(filters.stance);
   const [partyFilter, setPartyFilter] = useState<string>(filters.party);
@@ -219,7 +216,7 @@ export function ContactsView({
     filtered.map((c) => {
       const stance = STANCE_META[c.stance as keyof typeof STANCE_META];
       const level = LEVEL_META[c.level as keyof typeof LEVEL_META];
-      const tags = privateTags[c.id];
+      const tags = c.privateTags;
       const href = contactHref(c.id);
       return (
         <tr
@@ -308,10 +305,11 @@ export function ContactsView({
         </tr>
       );
     }),
-    [filtered, privateTags, checked, newsletterEnabled, canDelete, firstField, router],
+    [filtered, checked, newsletterEnabled, canDelete, firstField, router],
   );
 
-  function applyFilters() {
+  function applyFilters(form: HTMLFormElement) {
+    const query = String(new FormData(form).get("q") ?? "");
     const params = new URLSearchParams(window.location.search);
     const values = { q: query, level: levelFilter, stance: stanceFilter, party: partyFilter, institution: institutionFilter, theme: themeQuery, newsletter: newsletterFilter };
     for (const key of CONTACT_FILTER_KEYS) {
@@ -430,11 +428,10 @@ export function ContactsView({
     <div className="flex min-h-[calc(100vh-89px)] min-w-0 flex-col overflow-hidden">
       {/* Barre d'outils */}
       <FilterBar>
-        <form onSubmit={(event) => { event.preventDefault(); applyFilters(); }} aria-busy={isPending} className="flex w-full min-w-0 flex-wrap items-center gap-2" aria-label="Filtres de l’annuaire">
+        <form onSubmit={(event) => { event.preventDefault(); applyFilters(event.currentTarget); }} aria-busy={isPending} className="flex w-full min-w-0 flex-wrap items-center gap-2" aria-label="Filtres de l’annuaire">
         <div className="flex w-full min-w-0 items-center gap-2">
         <ContactDirectorySearch
-          value={query}
-          onChange={setQuery}
+          initialQuery={filters.q}
           onOpen={(id) => router.push(contactHref(id), { scroll: false })}
         />
         <Button type="submit" size="sm" disabled={isPending} className="md:hidden" aria-label="Rechercher dans le répertoire">

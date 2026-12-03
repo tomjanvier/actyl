@@ -133,18 +133,6 @@ export function buildAuthorizeUrl(
   return `${authorizationEndpoint}?${params.toString()}`;
 }
 
-/** Redirection post-connexion sûre : chemin relatif local uniquement. */
-export function safeNextPath(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/";
-  try {
-    const parsed = new URL(next, "http://localhost");
-    const safe = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    return safe.startsWith("/") ? safe : "/";
-  } catch {
-    return "/";
-  }
-}
-
 export type ActUserinfo = {
   sub: string;
   email: string;

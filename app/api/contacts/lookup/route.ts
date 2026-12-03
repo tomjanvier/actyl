@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
 import { can } from "@/lib/constants";
 import { db } from "@/lib/db";
+import { literalSearchTerm } from "@/lib/crm-filters";
 
 export async function GET(request: NextRequest) {
   const directory = request.nextUrl.searchParams.get("scope") === "directory";
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
     where: {
       workspaceId: session.workspaceId,
       id: { not: exclude },
-      AND: query.split(/\s+/).map((term) => ({
+      AND: query.split(/\s+/).map(literalSearchTerm).map((term) => ({
         OR: [
           { firstName: { contains: term, mode: "insensitive" } },
           { lastName: { contains: term, mode: "insensitive" } },

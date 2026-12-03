@@ -1,5 +1,5 @@
 import { SignInForm } from "./sign-in-form";
-import { FeedbackWidget } from "@/components/feedback/feedback-widget";
+import { PublicSupport } from "@/components/feedback/public-support";
 
 export const metadata = { title: "Connexion" };
 
@@ -15,7 +15,7 @@ export default async function SignInPage({
   return (
     <>
       <SignInForm next={next} actError={error} actSsoEnabled={actSsoEnabled} />
-      <FeedbackWidget publicPage />
+      <PublicSupport />
     </>
   );
 }

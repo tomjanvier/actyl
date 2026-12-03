@@ -50,7 +50,7 @@ export async function proxy(request: NextRequest) {
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 
-  const response = NextResponse.next();
+  let response = NextResponse.next();
 
   if (needsAuth) {
     const token = request.cookies.get(SESSION_COOKIE)?.value;
@@ -69,13 +69,14 @@ export async function proxy(request: NextRequest) {
 
     if (!isValid) {
       const url = new URL("/sign-in", request.url);
-      url.searchParams.set("next", pathname);
-      return noStore(NextResponse.redirect(url));
+      url.searchParams.set("next", pathname + request.nextUrl.search);
+      response = NextResponse.redirect(url);
     }
-
-    response.headers.set("X-Frame-Options", "DENY");
-    return noStore(response);
+    noStore(response);
   }
+
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
 
   // API and OAuth responses can carry account data, tokens, or cron status.
   // Keep them out of edge/browser caches even when a route returns an error.
@@ -83,13 +84,11 @@ export async function proxy(request: NextRequest) {
     noStore(response);
   }
 
-  // Interdit aussi l'intégration des autres pages publiques de l'application.
-  response.headers.set("X-Frame-Options", "DENY");
   return response;
 }
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)",
+    "/((?!_next/static/|_next/image(?:/|$)|brand/|favicon\\.ico$|act-mark\\.svg$|manifest\\.webmanifest$).*)",
   ],
 };

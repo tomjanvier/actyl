@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { contactFilters, contactSearchWhere, requestedPage } from "../lib/crm-filters";
+import { contactFilters, contactSearchWhere, literalSearchTerm, requestedPage } from "../lib/crm-filters";
 import { Prisma } from "../generated/prisma/client";
 import { supporterSearchWhere } from "../lib/supporter-search";
 import { db } from "../lib/db";
@@ -12,6 +12,11 @@ assert.equal(contactFilters({ q: "  Alice Martin  " }).q, "Alice Martin");
 assert.equal(contactFilters({ q: "x".repeat(1000) }).q.length, 300);
 assert.deepEqual(contactSearchWhere(contactFilters({ newsletter: "SYNCED" }), false), {});
 assert.deepEqual(contactSearchWhere(contactFilters({ newsletter: "SYNCED" }), true), { newsletterStatus: { not: null } });
+
+assert.equal(literalSearchTerm(String.raw`a%_\b`), String.raw`a\%\_\\b`);
+assert.deepEqual(contactSearchWhere(contactFilters({ theme: "100%" }), false), {
+  themes: { contains: String.raw`100\%`, mode: "insensitive" },
+});
 
 // Lecture seule : retrouve une fiche au-delà de la première page de cent lignes.
 if (process.env.DATABASE_URL) {

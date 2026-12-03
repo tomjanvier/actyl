@@ -323,6 +323,18 @@ h3 {
   animation: ahq-fade-up 0.22s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
+@keyframes anchored-panel-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .contact-search-results,
+  .public-support-panel:popover-open {
+    animation: anchored-panel-in 120ms ease-out both;
+  }
+}
+
 @keyframes slide-over-in {
   from { transform: translateX(100%); }
   to { transform: translateX(0); }
