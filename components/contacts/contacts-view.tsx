@@ -253,7 +253,15 @@ export function ContactsView({
             <div className="flex items-center gap-2.5">
               <EntityAvatar name={fullName(c)} color={c.avatarColor} size="sm" photoUrl={c.photoUrl} />
               <div className="min-w-0">
-                <Link href={href} prefetch={false} scroll={false} className="block truncate font-medium text-fg hover:underline">
+                <Link
+                  href={href}
+                  prefetch={false}
+                  onMouseEnter={() => router.prefetch(href)}
+                  onFocus={() => router.prefetch(href)}
+                  onTouchStart={() => router.prefetch(href)}
+                  scroll={false}
+                  className="block truncate font-medium text-fg hover:underline"
+                >
                   {fullName(c)}
                 </Link>
                 {tags && (
