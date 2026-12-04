@@ -149,10 +149,13 @@ export async function createEventAction(
   const location = String(formData.get("location") ?? "").trim();
   const startsAtRaw = String(formData.get("startsAt") ?? "");
   const durationH = Number(formData.get("durationHours") ?? "2");
-  if (title.length < 3) return { error: "Titre requis" };
+  if (title.length < 3 || title.length > 200) return { error: "Le titre doit contenir entre 3 et 200 caractères." };
+  if (description.length > 4000 || location.length > 200) return { error: "Description ou lieu trop long." };
+  if (!Number.isFinite(durationH) || durationH < 0.5) return { error: "La durée doit être un nombre d’heures supérieur ou égal à 0,5." };
   if (!startsAtRaw) return { error: "Date et heure requises" };
   const startsAt = new Date(startsAtRaw);
-  if (Number.isNaN(startsAt.getTime())) return { error: "Date invalide" };
+  const endsAt = new Date(startsAt.getTime() + durationH * 3600 * 1000);
+  if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime())) return { error: "Date invalide" };
 
   await db.event.create({
     data: {
@@ -161,7 +164,7 @@ export async function createEventAction(
       description: description || null,
       location: location || null,
       startsAt,
-      endsAt: new Date(startsAt.getTime() + Math.max(durationH, 0.5) * 3600 * 1000),
+      endsAt,
     },
   });
   revalidatePath("/events");
