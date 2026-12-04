@@ -28,9 +28,9 @@ type EventRow = {
   startsAt: string;
   endsAt: string | null;
   isPublished: boolean;
-  campaignName: string | null;
   yesCount: number;
   maybeCount: number;
+  rsvpCount: number;
   rsvps: Array<{ id: string; response: string; name: string }>;
 };
 
@@ -53,7 +53,7 @@ export function EventsView({
   const past = events.filter((e) => new Date(e.startsAt).getTime() < now);
 
   return (
-    <div className="grid grid-cols-1 gap-6 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className={cn("grid grid-cols-1 gap-6 px-4 py-5 sm:px-6", canManage && "lg:grid-cols-[minmax(0,1fr)_360px]")}>
       <div className="flex flex-col gap-5">
         <Section title="À venir" events={upcoming} emptyLabel="Aucun événement à venir." canManage={canManage} canDelete={canDelete} onRefresh={refresh} />
         {past.length > 0 && (
@@ -160,7 +160,7 @@ function Section({
                   )}
                   {(canManage || canDelete) && (
                     <button
-                      title="Voir les inscrits"
+                      title={`Voir les ${e.rsvps.length} inscriptions récentes sur ${e.rsvpCount}`}
                       onClick={() =>
                         toast(
                           e.rsvps.length
@@ -174,7 +174,7 @@ function Section({
                       }
                       className="rounded-md px-2 py-1 text-[11.5px] text-mut hover:bg-hover hover:text-fg"
                     >
-                      Inscrits ({e.rsvps.length})
+                      Inscrits ({e.rsvpCount})
                     </button>
                   )}
                   {canManage && (
@@ -189,6 +189,7 @@ function Section({
                   )}
                   {canDelete && (
                     <button
+                      aria-label={`Supprimer l’événement ${e.title}`}
                       onClick={() => {
                         if (!confirm(`Supprimer « ${e.title} » ?`)) return;
                         void deleteEventAction(e.id)
@@ -231,22 +232,22 @@ function CreateEventForm({ onCreated }: { onCreated: () => void }) {
       <h3 className="mb-3 flex items-center gap-2 text-[13px] font-semibold text-fg">
         <Plus className="size-4 text-accent-text" /> Nouvel événement
       </h3>
-      <Label className="mb-1 block">Titre *</Label>
-      <Input name="title" placeholder="Réunion publique — quartier Nord" required className="mb-3" />
+      <Label htmlFor="event-title" className="mb-1 block">Titre *</Label>
+      <Input id="event-title" minLength={3} maxLength={200} name="title" placeholder="Réunion publique — quartier Nord" required className="mb-3" />
       <div className="mb-3 grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 min-[480px]:gap-2">
         <div className="min-w-0">
-          <Label className="mb-1 block">Début *</Label>
-          <Input name="startsAt" type="datetime-local" required className="min-w-0" />
+          <Label htmlFor="event-start" className="mb-1 block">Début *</Label>
+          <Input id="event-start" name="startsAt" type="datetime-local" required className="min-w-0" />
         </div>
         <div className="min-w-0">
-          <Label className="mb-1 block">Durée (h)</Label>
-          <Input name="durationHours" type="number" step="0.5" min="0.5" defaultValue="2" className="min-w-0" />
+          <Label htmlFor="event-duration" className="mb-1 block">Durée (h)</Label>
+          <Input id="event-duration" name="durationHours" type="number" step="0.5" min="0.5" defaultValue="2" className="min-w-0" />
         </div>
       </div>
-      <Label className="mb-1 block">Lieu</Label>
-      <Input name="location" placeholder="Maison des associations…" className="mb-3" />
-      <Label className="mb-1 block">Description</Label>
-      <Textarea name="description" rows={3} placeholder="Ordre du jour, intervenants…" className="mb-3" />
+      <Label htmlFor="event-location" className="mb-1 block">Lieu</Label>
+      <Input id="event-location" maxLength={200} name="location" placeholder="Maison des associations…" className="mb-3" />
+      <Label htmlFor="event-description" className="mb-1 block">Description</Label>
+      <Textarea id="event-description" maxLength={4000} name="description" rows={3} placeholder="Ordre du jour, intervenants…" className="mb-3" />
       <Button type="submit" size="sm" disabled={pending} className="w-full">
         {pending ? <Loader2 className="animate-spin" /> : <Plus />}
         Créer l&apos;événement
