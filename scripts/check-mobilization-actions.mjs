@@ -16,7 +16,7 @@ function load(path, mocks) {
   } });
   return exports;
 }
-const batch = { EMAIL_BATCH_LIMIT: 500, EMAIL_BATCH_ERROR: 'Audience trop grande' };
+const batch = load('lib/email-batch.ts', {});
 let session = { workspaceId: 'workspace-a', workspaceName: 'Organisation', role: 'ADMIN' };
 let allowed = true;
 let sent = 0;

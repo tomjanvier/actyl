@@ -6,6 +6,8 @@
  * fonctionne en mode simulé tout en conservant sa traçabilité.
  */
 
+import { z } from "zod";
+import { EMAIL_BATCH_LIMIT, EMAIL_BATCH_ERROR, settleEmailBatch } from "@/lib/email-batch";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -117,6 +119,12 @@ function contactContext(c: {
   };
 }
 
+const blastInput = z.object({
+  campaignId: z.string().trim().min(1).max(128),
+  templateId: z.string().trim().min(1).max(128),
+  targetContactIds: z.array(z.string().trim().min(1).max(128)).min(1).max(EMAIL_BATCH_LIMIT),
+});
+
 export async function launchBlastAction(input: {
   campaignId: string;
   templateId: string;
@@ -125,6 +133,10 @@ export async function launchBlastAction(input: {
   const session = await getSession();
   if (!session) return { error: "Non authentifié" };
   if (!can(session.role, "email:send")) return { error: "Permission refusée" };
+
+  const parsed = blastInput.safeParse(input);
+  if (!parsed.success) return { error: `Sélectionnez entre 1 et ${EMAIL_BATCH_LIMIT} contacts et une campagne valide.` };
+  input = parsed.data;
 
   const access = await getCampaignAccess(input.campaignId, session.workspaceId);
   if (!access?.canContribute) return { error: "Campagne introuvable ou en lecture seule" };
@@ -151,6 +163,10 @@ export async function launchBlastAction(input: {
     },
   });
 
+  const sendable = targets.filter((target) => target.email);
+  if (!sendable.length) return { error: "Aucune cible joignable pour cette campagne." };
+  if (sendable.length > EMAIL_BATCH_LIMIT) return { error: EMAIL_BATCH_ERROR };
+
   const blast = await db.emailBlast.create({
     data: {
       campaignId: input.campaignId,
@@ -168,47 +184,45 @@ export async function launchBlastAction(input: {
   let sent = 0;
   let failed = 0;
 
-  // Envoie en parallèle pour ne pas sérialiser les délais du fournisseur.
-  const results = await Promise.allSettled(
-    targets
-      .filter((t) => t.email)
-      .map(async (t) => {
-        const ctx = {
-          ...contactContext(t),
-          campaign_name: campaign.name,
-          constituent_name: session.user.name,
-          constituent_city: "",
-        };
-        const subject = renderTemplate(template.subject, ctx);
-        const body = renderTemplate(template.body, ctx);
-        const sentEmail = await db.sentEmail.create({
-          data: {
-            blastId: blast.id,
-            contactId: t.id,
-            senderName: session.user.name,
-            subject,
-            body: template.body,
-            status: "QUEUED",
-          },
-        });
-        const trackingUrl = await emailOpenTrackingUrl(sentEmail.id);
-        const result = await dispatchEmail({
-          to: t.email!,
+  // Borne ensemble les écritures de suivi et les appels au fournisseur.
+  const results = await settleEmailBatch(
+    sendable, async (t) => {
+      const ctx = {
+        ...contactContext(t),
+        campaign_name: campaign.name,
+        constituent_name: session.user.name,
+        constituent_city: "",
+      };
+      const subject = renderTemplate(template.subject, ctx);
+      const body = renderTemplate(template.body, ctx);
+      const sentEmail = await db.sentEmail.create({
+        data: {
+          blastId: blast.id,
+          contactId: t.id,
+          senderName: session.user.name,
           subject,
-          html: wrapEmailHtml(body, session.user.name, trackingUrl, {
-            workspaceName: session.workspaceName,
-          }),
-        });
-        await db.sentEmail.update({
-          where: { id: sentEmail.id },
-          data: {
-            status: result.ok ? (result.simulated ? "SIMULATED" : "SENT") : "FAILED",
-            providerId: result.ok ? result.providerId : null,
-            error: result.ok ? null : result.error,
-          },
-        });
-        return result.ok;
-      }),
+          body: template.body,
+          status: "QUEUED",
+        },
+      });
+      const trackingUrl = await emailOpenTrackingUrl(sentEmail.id);
+      const result = await dispatchEmail({
+        to: t.email!,
+        subject,
+        html: wrapEmailHtml(body, session.user.name, trackingUrl, {
+          workspaceName: session.workspaceName,
+        }),
+      });
+      await db.sentEmail.update({
+        where: { id: sentEmail.id },
+        data: {
+          status: result.ok ? (result.simulated ? "SIMULATED" : "SENT") : "FAILED",
+          providerId: result.ok ? result.providerId : null,
+          error: result.ok ? null : result.error,
+        },
+      });
+      return result.ok;
+    },
   );
   for (const r of results) {
     if (r.status === "fulfilled" && r.value) sent++;
@@ -227,6 +241,19 @@ const MAX_CITY = 80;
 const MAX_REGION = 80;
 const MAX_SUBJECT = 200;
 const MAX_BODY = 8000;
+
+const citizenInput = z.object({
+  campaignSlug: z.string().trim().min(1).max(128),
+  workspaceSlug: z.string().trim().min(1).max(128),
+  name: z.string().trim().min(2).max(MAX_NAME),
+  city: z.string().trim().min(1).max(MAX_CITY),
+  email: z.string().trim().max(254).email(),
+  region: z.string().trim().max(MAX_REGION).optional(),
+  subjectOverride: z.string().trim().max(MAX_SUBJECT).optional(),
+  bodyOverride: z.string().trim().max(MAX_BODY).optional(),
+  targetContactId: z.string().trim().min(1).max(128).optional(),
+  turnstileToken: z.string().max(2048).optional(),
+});
 
 export async function citizenSendAction(input: {
   campaignSlug: string;
@@ -247,6 +274,10 @@ export async function citizenSendAction(input: {
   const rl = rateLimit(`citizen-send:${await clientIp()}`, 5);
   if (!rl.allowed)
     return { error: `Trop d'envois. Réessayez dans ${rl.retryAfterSec}s.` };
+
+  const parsed = citizenInput.safeParse(input);
+  if (!parsed.success) return { error: "Vérifiez les coordonnées et le message saisis." };
+  input = parsed.data;
 
   const name = input.name.trim().slice(0, MAX_NAME);
   const city = input.city.trim().slice(0, MAX_CITY);
@@ -286,18 +317,22 @@ export async function citizenSendAction(input: {
   if (recent >= CITIZEN_LIMIT_PER_DAY)
     return { error: "Limite d'envoi atteinte pour aujourd'hui. Merci de revenir demain." };
 
-  const templates = await db.emailTemplate.findMany({
+  const template = await db.emailTemplate.findFirst({
     where: { campaignId: campaign.id },
     orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+    select: { id: true, subject: true, body: true },
   });
-  const template = templates[0];
   if (!template) return { error: "Aucun modèle configuré pour cette campagne." };
 
   // Utilise la cible choisie ou les contacts joignables du tableau. Une région
   // privilégie les territoires correspondants, avec repli sur toutes les cibles.
   const cards = await db.kanbanCard.findMany({
-    where: { campaignId: campaign.id },
-    include: {
+    where: {
+      campaignId: campaign.id,
+      contact: { workspaceId: campaign.workspaceId },
+      ...(input.targetContactId ? { contactId: input.targetContactId } : {}),
+    },
+    select: {
       contact: {
         select: {
           id: true,
@@ -327,6 +362,10 @@ export async function citizenSendAction(input: {
   const targets = pool.map((c) => c.contact);
   if (!targets.length) return { error: "Aucune cible joignable pour cette campagne." };
 
+  const sendable = targets.filter((target) => target.email);
+  if (!sendable.length) return { error: "Aucune cible joignable pour cette campagne." };
+  if (sendable.length > EMAIL_BATCH_LIMIT) return { error: EMAIL_BATCH_ERROR };
+
   const blast = await db.emailBlast.create({
     data: {
       campaignId: campaign.id,
@@ -337,10 +376,9 @@ export async function citizenSendAction(input: {
     },
   });
 
-  // Applique le même parallélisme que pour les envois internes.
-  const sendable = targets.filter((t) => t.email);
-  const results = await Promise.allSettled(
-    sendable.map(async (t) => {
+  // Même limite de concurrence que pour les envois internes.
+  const results = await settleEmailBatch(
+    sendable, async (t) => {
       const ctx = {
         ...contactContext(t),
         campaign_name: campaign.name,
@@ -384,7 +422,7 @@ export async function citizenSendAction(input: {
         },
       });
       return result.ok;
-    }),
+    },
   );
 
   const recipientCount = results.filter((result) => result.status === "fulfilled" && result.value).length;
