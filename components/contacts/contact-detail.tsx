@@ -12,27 +12,18 @@ import { contactHref, contactRelationsHref } from "@/lib/contact-links";
 import { getContactRelations, PRESIDENTIAL_PACK } from "@/lib/contact-relations";
 import { db } from "@/lib/db";
 import { getDisabledReferencePacks } from "@/lib/reference-pack-settings";
+import { getContactDetailsData } from "@/lib/contact-details-data";
+import { measureContactStage } from "@/lib/contact-performance";
 import { fullName } from "@/lib/utils";
 
 export async function ContactDetail({ id, inPanel = false }: { id: string; inPanel?: boolean }) {
-  const session = await requireSession();
+  const session = await measureContactStage("session", () => requireSession());
   const { workspaceId } = session;
-  const contact = await db.contact.findFirst({
-    where: { id, workspaceId },
-    select: {
-      id: true, firstName: true, lastName: true, title: true, institution: true, email: true, phone: true,
-      party: true, region: true, category: true, level: true, stance: true, influenceScore: true,
-      bio: true, photoUrl: true, themes: true, twitter: true, linkedin: true, website: true, avatarColor: true,
-      updatedAt: true, customValues: { select: { fieldId: true, value: true } },
-    },
-  });
-  if (!contact) notFound();
-
-  const profileContact = {
-    ...contact,
-    updatedAt: contact.updatedAt.toISOString(),
-    customValues: Object.fromEntries(contact.customValues.map(({ fieldId, value }) => [fieldId, value ?? ""])),
-  };
+  const data = await measureContactStage("details", () => getContactDetailsData(workspaceId, session.user.id, id));
+  if (!data) notFound();
+  const { contact, fields, myNotes, orgNotes, privateData } = data;
+  // The optional political layer must not gate the contact and its notes.
+  const political = measureContactStage("political", () => getPoliticalProfile(session, id));
 
   return (
     <>
@@ -67,16 +58,25 @@ export async function ContactDetail({ id, inPanel = false }: { id: string; inPan
         <Suspense fallback={<p role="status" className="text-sm text-faint">Chargement des liens…</p>}>
           <RelationsPreview contactId={id} workspaceId={workspaceId} />
         </Suspense>
-        <Suspense fallback={<p role="status" className="text-sm text-faint">Chargement des informations…</p>}>
-          <ProfileDetails key={id} contact={profileContact} session={session} />
-        </Suspense>
+        <ContactProfile
+          key={id}
+          contact={contact}
+          fields={fields}
+          myNotes={myNotes}
+          orgNotes={orgNotes}
+          myPrivateData={privateData ?? undefined}
+          canEdit={can(session.role, "contact:edit")}
+          canDelete={can(session.role, "campaign:delete")}
+          political={political}
+          canAddPoliticalPosition={can(session.role, "note:add")}
+        />
       </div>
     </>
   );
 }
 
 async function RelationsPreview({ contactId, workspaceId }: { contactId: string; workspaceId: string }) {
-  const { isCandidate, team, related } = await getContactRelations(workspaceId, contactId);
+  const { isCandidate, team, related } = await measureContactStage("relations", () => getContactRelations(workspaceId, contactId));
   const links = isCandidate ? team : related;
   return (
     <section className="space-y-3 rounded-xl border border-line bg-raised p-4">
@@ -90,50 +90,6 @@ async function RelationsPreview({ contactId, workspaceId }: { contactId: string;
       </div>
       <ContactRelationsList links={links.slice(0, 4)} empty={isCandidate ? "Aucun membre lié à cette campagne." : "Aucun contact lié à cette fiche."} />
     </section>
-  );
-}
-
-type ProfileContact = React.ComponentProps<typeof ContactProfile>["contact"];
-
-async function ProfileDetails({ contact, session }: { contact: ProfileContact; session: SessionContext }) {
-  const { workspaceId, user, role } = session;
-  const contactId = contact.id;
-  const permissions = { canEdit: can(role, "contact:edit"), canDelete: can(role, "campaign:delete") };
-  const [fields, myNotes, orgNotes, privateData, political] = await Promise.all([
-    db.customField.findMany({
-      where: { workspaceId },
-      orderBy: { position: "asc" },
-      select: { id: true, label: true, name: true, type: true, options: true },
-    }),
-    db.privateNote.findMany({
-      where: { authorId: user.id, contactId },
-      orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
-      select: { id: true, contactId: true, body: true, pinned: true, createdAt: true },
-    }),
-    db.orgNote.findMany({
-      where: { workspaceId, contactId },
-      orderBy: [{ pinned: "desc" }, { createdAt: "desc" }],
-      select: { id: true, contactId: true, authorName: true, body: true, pinned: true, createdAt: true },
-    }),
-    db.contactPrivateData.findFirst({
-      where: { userId: user.id, contactId },
-      select: { rating: true, tags: true, status: true },
-    }),
-    getPoliticalProfile(session, contactId),
-  ]);
-
-  return (
-    <ContactProfile
-      contact={contact}
-      fields={fields}
-      myNotes={myNotes.map((note) => ({ ...note, createdAt: note.createdAt.toISOString() }))}
-      orgNotes={orgNotes.map((note) => ({ ...note, createdAt: note.createdAt.toISOString() }))}
-      myPrivateData={privateData ? { ...privateData, tags: privateData.tags ?? "", status: privateData.status ?? "" } : undefined}
-      {...permissions}
-      candidateProfile={political?.profile}
-      politicalGroups={political?.groups ?? []}
-      canAddPoliticalPosition={can(role, "note:add") && !!political?.groups.length}
-    />
   );
 }
 
