@@ -27,6 +27,7 @@ import {
   STANCE_META,
 } from "@/lib/constants";
 import type { DirectoryContact } from "@/components/contacts/types";
+import { useContactPanel } from "@/components/contacts/contact-side-panel";
 import { contactHref } from "@/lib/contact-links";
 import type { CustomFieldLite } from "@/components/contacts/types";
 import {
@@ -111,6 +112,7 @@ export function ContactsView({
   pagination?: { page: number; pageCount: number; total: number };
 }) {
   const router = useRouter();
+  const { openContact } = useContactPanel();
   const [levelFilter, setLevelFilter] = useState<string>(filters.level);
   const [stanceFilter, setStanceFilter] = useState<string>(filters.stance);
   const [partyFilter, setPartyFilter] = useState<string>(filters.party);
@@ -221,10 +223,12 @@ export function ContactsView({
       return (
         <tr
           key={c.id}
+          onMouseEnter={() => router.prefetch(href)}
+          onTouchStart={() => router.prefetch(href)}
           onClick={(event) => {
             if (!(event.target as Element).closest("a, button, input")) {
               event.currentTarget.querySelector("a")?.focus({ preventScroll: true });
-              router.push(href, { scroll: false });
+              openContact({ id: c.id, contact: c });
             }
           }}
           className={cn("cursor-pointer focus-visible:bg-hover", checked.has(c.id) && "bg-accent-soft")}
@@ -256,6 +260,7 @@ export function ContactsView({
                 <Link
                   href={href}
                   prefetch={false}
+                  onNavigate={(event) => { event.preventDefault(); openContact({ id: c.id, contact: c }); }}
                   onMouseEnter={() => router.prefetch(href)}
                   onFocus={() => router.prefetch(href)}
                   onTouchStart={() => router.prefetch(href)}
@@ -313,7 +318,7 @@ export function ContactsView({
         </tr>
       );
     }),
-    [filtered, checked, newsletterEnabled, canDelete, firstField, router],
+    [filtered, checked, newsletterEnabled, canDelete, firstField, router, openContact],
   );
 
   function applyFilters(form: HTMLFormElement) {
@@ -440,7 +445,7 @@ export function ContactsView({
         <div className="flex w-full min-w-0 items-center gap-2">
         <ContactDirectorySearch
           initialQuery={filters.q}
-          onOpen={(id) => router.push(contactHref(id), { scroll: false })}
+          onOpen={(id) => openContact({ id })}
         />
         <Button type="submit" size="sm" disabled={isPending} className="md:hidden" aria-label="Rechercher dans le répertoire">
           {isPending ? <Loader2 className="animate-spin" /> : <Search />}
