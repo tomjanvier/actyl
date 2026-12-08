@@ -49,6 +49,8 @@ export function ContactPanelProvider({ children, profile }: { children: React.Re
     origin.current = window.location.pathname + window.location.search;
     closeNavigation.current = null;
     cancelled.current = null;
+    performance.clearMarks("actyl-contact-open");
+    performance.mark("actyl-contact-open");
     setClosing(false);
     setSelection(next);
     router.push(contactHref(next.id), { scroll: false });

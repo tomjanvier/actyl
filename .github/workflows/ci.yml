@@ -27,6 +27,7 @@ jobs:
       - run: pnpm lint --max-warnings 0
       - run: pnpm typecheck
       - run: pnpm test
+      - run: NODE_PATH=./node_modules/next/dist/compiled node --conditions=react-server --import tsx scripts/check-contact-details.mts
       - run: pnpm exec tsx scripts/check-crm-search.mts
       - run: node scripts/check-cache-guards.mjs
       - run: node scripts/check-mobilization-actions.mjs

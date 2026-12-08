@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
+import { Suspense, use, useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Mail,
@@ -55,8 +55,7 @@ export function ContactProfile({
   myPrivateData,
   canEdit,
   canDelete,
-  candidateProfile,
-  politicalGroups,
+  political,
   canAddPoliticalPosition,
 }: {
   contact: ContactRow;
@@ -66,10 +65,16 @@ export function ContactProfile({
   myPrivateData?: { rating: number | null; tags: string; status: string };
   canEdit: boolean;
   canDelete: boolean;
-  candidateProfile?: CandidateProfile;
-  politicalGroups: Array<{ id: string; name: string; color: string }>;
+  political: Promise<PoliticalData | undefined>;
   canAddPoliticalPosition: boolean;
 }) {
+  useEffect(() => {
+    // Browser-local measurement, no analytics request or contact identifier.
+    if (performance.getEntriesByName("actyl-contact-open", "mark").length) {
+      performance.measure("actyl-contact-details-visible", "actyl-contact-open");
+      performance.clearMarks("actyl-contact-open");
+    }
+  }, [contact.id]);
   const [tab, setTab] = useState("infos");
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
@@ -112,9 +117,7 @@ export function ContactProfile({
           <TabsTrigger value="infos">Fiche</TabsTrigger>
           <TabsTrigger value="equipe">Notes d&apos;équipe ({orgNotes.length})</TabsTrigger>
           <TabsTrigger value="notes">Mes notes ({myNotes.length})</TabsTrigger>
-          {candidateProfile && (
-            <TabsTrigger value="presidentielle">Présidentielle 2027</TabsTrigger>
-          )}
+          <Suspense fallback={null}><PoliticalTab data={political} /></Suspense>
         </TabsList>
       </div>
 
@@ -152,16 +155,9 @@ export function ContactProfile({
           />
         </TabsContent>
 
-        {candidateProfile && (
-          <TabsContent value="presidentielle" className="mt-0 outline-none">
-            <CandidatePoliticalLayer
-              profile={candidateProfile}
-              groups={politicalGroups}
-              canAdd={canAddPoliticalPosition}
-              onSaved={refresh}
-            />
-          </TabsContent>
-        )}
+        <Suspense fallback={null}>
+          <PoliticalPanel data={political} canAdd={canAddPoliticalPosition} onSaved={refresh} />
+        </Suspense>
       </div>
 
       {/* Actions de bas de fiche */}
@@ -192,6 +188,29 @@ export function ContactProfile({
       )}
     </Tabs>
   );
+}
+
+type PoliticalData = {
+  profile: CandidateProfile;
+  groups: Array<{ id: string; name: string; color: string }>;
+};
+
+function PoliticalTab({ data }: { data: Promise<PoliticalData | undefined> }) {
+  const political = use(data);
+  return political ? <TabsTrigger value="presidentielle">Présidentielle 2027</TabsTrigger> : null;
+}
+
+function PoliticalPanel({ data, canAdd, onSaved }: {
+  data: Promise<PoliticalData | undefined>;
+  canAdd: boolean;
+  onSaved: () => void;
+}) {
+  const political = use(data);
+  return political ? (
+    <TabsContent value="presidentielle" className="mt-0 outline-none">
+      <CandidatePoliticalLayer profile={political.profile} groups={political.groups} canAdd={canAdd && !!political.groups.length} onSaved={onSaved} />
+    </TabsContent>
+  ) : null;
 }
 
 const POLITICAL_STANCE_LABELS: Record<string, string> = {
