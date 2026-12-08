@@ -215,110 +215,9 @@ export function ContactsView({
   const firstField = fields[0];
   // La saisie dans les filtres et l’ouverture d’une fiche ne modifient pas les lignes.
   const contactRows = useMemo(() =>
-    filtered.map((c) => {
-      const stance = STANCE_META[c.stance as keyof typeof STANCE_META];
-      const level = LEVEL_META[c.level as keyof typeof LEVEL_META];
-      const tags = c.privateTags;
-      const href = contactHref(c.id);
-      return (
-        <tr
-          key={c.id}
-          onMouseEnter={() => router.prefetch(href)}
-          onTouchStart={() => router.prefetch(href)}
-          onClick={(event) => {
-            if (!(event.target as Element).closest("a, button, input")) {
-              event.currentTarget.querySelector("a")?.focus({ preventScroll: true });
-              openContact({ id: c.id, contact: c });
-            }
-          }}
-          className={cn("cursor-pointer focus-visible:bg-hover", checked.has(c.id) && "bg-accent-soft")}
-        >
-          {(newsletterEnabled || canDelete) && (
-            <td onClick={(e) => e.stopPropagation()}>
-              <input
-                type="checkbox"
-                checked={checked.has(c.id)}
-                disabled={newsletterEnabled && !canDelete && !c.email}
-                onChange={() =>
-                  setChecked((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(c.id)) next.delete(c.id);
-                    else next.add(c.id);
-                    return next;
-                  })
-                }
-                title={c.email || canDelete ? "" : "Pas d'email sur cette fiche"}
-                aria-label={`Sélectionner ${fullName(c)}`}
-                className="size-3.5 accent-coral-500 disabled:opacity-30"
-              />
-            </td>
-          )}
-          <td>
-            <div className="flex items-center gap-2.5">
-              <EntityAvatar name={fullName(c)} color={c.avatarColor} size="sm" photoUrl={c.photoUrl} />
-              <div className="min-w-0">
-                <Link
-                  href={href}
-                  prefetch={false}
-                  onNavigate={(event) => { event.preventDefault(); openContact({ id: c.id, contact: c }); }}
-                  onMouseEnter={() => router.prefetch(href)}
-                  onFocus={() => router.prefetch(href)}
-                  onTouchStart={() => router.prefetch(href)}
-                  scroll={false}
-                  className="block truncate font-medium text-fg hover:underline"
-                >
-                  {fullName(c)}
-                </Link>
-                {tags && (
-                  <p className="truncate text-[11px] text-accent-text">
-                    🔖 {tags.split(",")[0]}
-                  </p>
-                )}
-              </div>
-            </div>
-          </td>
-          <td>
-            <p className="truncate text-mut">
-              {c.title ?? "—"}
-              {c.institution && (
-                <span className="text-faint"> · {c.institution}</span>
-              )}
-            </p>
-          </td>
-          <td><span className="truncate">{c.party ?? "—"}</span></td>
-          <td>
-            <span className="rounded-md bg-elev px-1.5 py-0.5 text-[11px] text-mut ring-1 ring-inset ring-line">
-              {level?.short ?? c.level}
-            </span>
-          </td>
-          <td>
-            {stance && (
-              <span className={cn("inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset", stance.badge)}>
-                <span className={cn("size-1.5 rounded-full", stance.dot)} />
-                {stance.label}
-              </span>
-            )}
-          </td>
-          <td>
-            <InfluenceDots score={c.influenceScore} />
-          </td>
-          {newsletterEnabled && (
-            <td>
-              <NewsletterBadge status={c.newsletterStatus ?? null} />
-            </td>
-          )}
-          <td>
-            <span className="tabular-nums text-faint">{c.emailsReceived || "—"}</span>
-          </td>
-          {firstField && (
-            <td>
-              <CustomCell field={firstField} value={c.customValues[firstField.id] ?? ""} />
-            </td>
-          )}
-        </tr>
-      );
-    }),
-    [filtered, checked, newsletterEnabled, canDelete, firstField, router, openContact],
+    filtered.map((c) => <ContactDirectoryRow key={c.id} contact={c} checked={checked.has(c.id)} setChecked={setChecked}
+      newsletterEnabled={newsletterEnabled} canDelete={canDelete} firstField={firstField} openContact={openContact} />),
+    [filtered, checked, newsletterEnabled, canDelete, firstField, openContact],
   );
 
   function applyFilters(form: HTMLFormElement) {
@@ -827,4 +726,118 @@ function CustomCell({
     return <InfluenceDots score={Number(value) || 0} />;
   }
   return <span className="truncate">{value}</span>;
+}
+
+// Local row state avoids redrawing the directory on pointer/focus intent. The
+// public Link API requests the complete route, rather than only loading.tsx.
+function ContactDirectoryRow({ contact: c, checked, setChecked, newsletterEnabled, canDelete, firstField, openContact }: {
+  contact: DirectoryContact;
+  checked: boolean;
+  setChecked: React.Dispatch<React.SetStateAction<Set<string>>>;
+  newsletterEnabled: boolean;
+  canDelete: boolean;
+  firstField?: CustomFieldLite;
+  openContact: ReturnType<typeof useContactPanel>["openContact"];
+}) {
+  const stance = STANCE_META[c.stance as keyof typeof STANCE_META];
+  const level = LEVEL_META[c.level as keyof typeof LEVEL_META];
+  const tags = c.privateTags;
+  const href = contactHref(c.id);
+  const [prefetch, setPrefetch] = useState(false);
+  return (
+    <tr
+      onMouseEnter={() => setPrefetch(true)}
+      onTouchStart={() => setPrefetch(true)}
+      onClick={(event) => {
+        if (!(event.target as Element).closest("a, button, input")) {
+          event.currentTarget.querySelector("a")?.focus({ preventScroll: true });
+          openContact({ id: c.id, contact: c });
+        }
+      }}
+      className={cn("cursor-pointer focus-visible:bg-hover", checked && "bg-accent-soft")}
+    >
+      {(newsletterEnabled || canDelete) && (
+        <td onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={newsletterEnabled && !canDelete && !c.email}
+            onChange={() =>
+              setChecked((prev) => {
+                const next = new Set(prev);
+                if (next.has(c.id)) next.delete(c.id);
+                else next.add(c.id);
+                return next;
+              })
+            }
+            title={c.email || canDelete ? "" : "Pas d'email sur cette fiche"}
+            aria-label={`Sélectionner ${fullName(c)}`}
+            className="size-3.5 accent-coral-500 disabled:opacity-30"
+          />
+        </td>
+      )}
+      <td>
+        <div className="flex items-center gap-2.5">
+          <EntityAvatar name={fullName(c)} color={c.avatarColor} size="sm" photoUrl={c.photoUrl} />
+          <div className="min-w-0">
+            <Link
+              href={href}
+              prefetch={prefetch}
+              onNavigate={(event) => { event.preventDefault(); openContact({ id: c.id, contact: c }); }}
+              onMouseEnter={() => setPrefetch(true)}
+              onFocus={() => setPrefetch(true)}
+              onTouchStart={() => setPrefetch(true)}
+              scroll={false}
+              className="block truncate font-medium text-fg hover:underline"
+            >
+              {fullName(c)}
+            </Link>
+            {tags && (
+              <p className="truncate text-[11px] text-accent-text">
+                🔖 {tags.split(",")[0]}
+              </p>
+            )}
+          </div>
+        </div>
+      </td>
+      <td>
+        <p className="truncate text-mut">
+          {c.title ?? "—"}
+          {c.institution && (
+            <span className="text-faint"> · {c.institution}</span>
+          )}
+        </p>
+      </td>
+      <td><span className="truncate">{c.party ?? "—"}</span></td>
+      <td>
+        <span className="rounded-md bg-elev px-1.5 py-0.5 text-[11px] text-mut ring-1 ring-inset ring-line">
+          {level?.short ?? c.level}
+        </span>
+      </td>
+      <td>
+        {stance && (
+          <span className={cn("inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset", stance.badge)}>
+            <span className={cn("size-1.5 rounded-full", stance.dot)} />
+            {stance.label}
+          </span>
+        )}
+      </td>
+      <td>
+        <InfluenceDots score={c.influenceScore} />
+      </td>
+      {newsletterEnabled && (
+        <td>
+          <NewsletterBadge status={c.newsletterStatus ?? null} />
+        </td>
+      )}
+      <td>
+        <span className="tabular-nums text-faint">{c.emailsReceived || "—"}</span>
+      </td>
+      {firstField && (
+        <td>
+          <CustomCell field={firstField} value={c.customValues[firstField.id] ?? ""} />
+        </td>
+      )}
+    </tr>
+  );
 }
