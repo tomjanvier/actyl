@@ -8,7 +8,7 @@
 
 import { Prisma } from "@/generated/prisma/client";
 import { supporterSearchWhere } from "@/lib/supporter-search";
-import { EMAIL_BATCH_LIMIT, EMAIL_BATCH_ERROR } from "@/lib/email-batch";
+import { EMAIL_BATCH_LIMIT, EMAIL_BATCH_ERROR, settleEmailBatch } from "@/lib/email-batch";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { can } from "@/lib/constants";
@@ -73,8 +73,8 @@ export async function sendBroadcastAction(input: {
   if (!recipients.length) return { error: "Aucun destinataire dans ce segment." };
 
   const workspaceName = session.workspaceName;
-  const results = await Promise.allSettled(
-    recipients.map((r) =>
+  const results = await settleEmailBatch(
+    recipients, (r) =>
       dispatchEmail({
         to: r.email!,
         subject,
@@ -88,7 +88,6 @@ export async function sendBroadcastAction(input: {
           },
         ),
       }),
-    ),
   );
 
   let sent = 0;

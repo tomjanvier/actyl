@@ -6,7 +6,7 @@
  * dans l'espace de l'appelant au moyen de l'identifiant de campagne.
  */
 
-import { EMAIL_BATCH_LIMIT, EMAIL_BATCH_ERROR } from "@/lib/email-batch";
+import { EMAIL_BATCH_LIMIT, EMAIL_BATCH_ERROR, settleEmailBatch } from "@/lib/email-batch";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
@@ -171,8 +171,8 @@ export async function emailPetitionSignersAction(input: {
 
   const workspaceName = ctx.workspaceName;
 
-  const results = await Promise.allSettled(
-    recipients.map((email) =>
+  const results = await settleEmailBatch(
+    recipients, (email) =>
       dispatchEmail({
         to: email,
         subject,
@@ -189,7 +189,6 @@ export async function emailPetitionSignersAction(input: {
           `<p style="color:#71717a;font-size:12px;margin-top:28px">— ${escapeHtml(workspaceName)} · Vous recevez cet email en tant que signataire de notre pétition.</p>` +
           `</body></html>`,
       }),
-    ),
   );
 
   let sent = 0;
