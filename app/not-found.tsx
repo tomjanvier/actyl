@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+    <div data-tomstats-404 className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
       <p className="text-[42px] font-semibold tracking-tight text-fg">404</p>
       <h1 className="text-[16px] font-semibold text-fg">Page introuvable</h1>
       <p className="max-w-sm text-[13px] leading-relaxed text-mut">

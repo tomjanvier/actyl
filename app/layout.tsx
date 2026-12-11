@@ -1,3 +1,4 @@
+import { TomStats } from "@/components/analytics/tomstats";
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import "./globals.css";
@@ -29,6 +30,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-canvas font-sans text-fg antialiased">
         {children}
+        <TomStats />
         <Toaster
           position="bottom-right"
           toastOptions={{
