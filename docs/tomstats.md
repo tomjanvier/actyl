@@ -1,41 +1,48 @@
 # TomStats analytics boundary
 
-The official Actyl snippet is installed in `app/tomstats/[page]/route.ts`.
-The root layout mounts `components/analytics/tomstats.tsx`, which loads that
-empty document in a hidden sandboxed iframe on **actyl.org only**.
-The public install key is not an API credential.
+The root layout mounts `components/analytics/tomstats.tsx` on **actyl.org only**.
+It sends minimal pageviews directly to the collector from the allowed site origin.
+`lib/tomstats.ts` holds the public install key returned by the TomStats MCP and
+builds the reduced payload using the official tracker protocol. No vendor script
+runs against application documents. The public install key is not an API credential.
 
 ## Privacy
 
-`lib/tomstats.ts` maps supported routes to fixed section labels. For example,
-`/contacts/<id>` becomes `/tomstats/contact`; public campaign slugs and embed
-IDs are also replaced. Only the pathname enters this mapping: query strings,
-searches and fragments are never forwarded. API, OAuth, invitation and unknown
-routes are excluded. The 404 template supplies a marker; its isolated document
-uses `data-404` and the fixed `/tomstats/404` path, never the missing URL.
+Supported routes map to fixed section labels. `/contacts/<id>` becomes
+`/tomstats/contact`; public campaign slugs and embed IDs are also replaced.
+Query strings, searches, fragments and original referrers are never forwarded.
+API, OAuth, invitation and unknown routes are excluded. The 404 template supplies
+a marker; the integration emits a pageview and equivalent `404` event with the
+fixed `/tomstats/404` path, never the missing URL.
 
-The iframe has `referrerPolicy="no-referrer"` and `sandbox="allow-scripts"`.
-The response adds a matching CSP sandbox, restricts network access to the
-collector, forbids forms and is framed only by this origin. There are no links
-or WebMCP tools inside the document. The vendor's automatic outbound-link,
-download and WebMCP listeners cannot observe the application. No custom events
-or business properties are forwarded. The vendor cannot read the parent DOM,
-URL, storage or session. Preview/foreign hosts and iframe query strings return
-an empty 404 without a script.
+Requests use `credentials: "omit"` and `referrerPolicy: "no-referrer"`.
+No external code can attach automatic outbound-link, download or WebMCP listeners.
+No business properties or authenticated user identifiers are sent. The session
+identifier is random, tab-local, held only in memory and unrelated to the account.
+Preview and foreign hosts do not collect. Duplicate renders of the same route
+are ignored, while a different contact still produces a section pageview.
 
-## Deliberate limits
+The initial opaque iframe design was rejected by the collector's Origin check
+(HTTP 403). Its endpoint now returns an empty 410 and loads no script. The direct
+pageview integration uses the configured allowed actyl.org origin without
+relaxing the collector's origin policy.
 
-The opaque sandbox denies sessionStorage: the vendor falls back to an in-memory
-session per iframe. **Session counts, bounce rates and inter-page funnels are
-therefore not reliable across navigations.** Section pageviews remain available;
-a new contact opening remounts the iframe even if its category is unchanged.
-UTM attribution, original referrers, outbound links and downloads are omitted.
+## Verification and deliberate limits
 
-TomStats still receives ordinary network metadata (IP, user agent) through its
-collector. This integration does not claim that all analytics are anonymous.
-Unknown future pages are excluded until explicitly reviewed. The generic 404
-metric cannot identify a broken private URL. No tracking is installed in native
-applications.
+29 automated tests cover route normalization, payloads, the retired endpoint and
+privacy controls. Production browser checks returned HTTP 200 from the collector
+on sign-in (including synthetic query values) and twice on the 404 page.
+TomStats MCP bot statistics confirm the verification visits. Automated visits
+are excluded from the human dashboard and custom-event reports; no real-human
+visit or authenticated production journey was used in this verification.
 
-`act.plaidact.org` is a separate Act SSO application and is not deployed by this
-repository; its own install key must be used by that application's owner.
+Session counts reset on full reload. Engagement duration, UTM attribution,
+original referrers, outbound links and downloads are deliberately omitted.
+The reduced collector protocol must be checked when TomStats changes it.
+TomStats still receives ordinary network metadata (IP, user agent); this
+integration does not claim that all analytics are anonymous. Unknown future
+pages require explicit review. Generic 404 metrics cannot identify a private
+broken URL. No tracking is installed in native applications.
+
+`act.plaidact.org` is the separate Act SSO application (tomjanvier/Act), not deployed
+by this repository. Its installation has been referred to the projects owner.
