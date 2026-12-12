@@ -39,3 +39,15 @@ export function analyticsPage(pathname: string): AnalyticsPage | null {
 export const TOMSTATS_ORIGIN = "https://traks-collect.tckgrg9ytv.workers.dev";
 // Public install key supplied by TomStats, never an API token.
 export const TOMSTATS_SITE_KEY = "pb_live_pc1bov4jk91gxhy3h7pl180l";
+
+/** Minimal collector protocol, matching the official tracker. Session is random,
+ * tab-local and never connected to the authenticated user or persisted. */
+export function analyticsPayload(page: AnalyticsPage, session: string, webdriver = false) {
+  if (!ANALYTICS_PAGES.some(p => p === page)) return [];
+  const base = { s: TOMSTATS_SITE_KEY, p: `/tomstats/${page}`, h: "actyl.org", sid: session,
+    ...(webdriver ? { wd: 1 } : {}) };
+  return [
+    { ...base, t: "pageview", r: "" },
+    ...(page === "404" ? [{ ...base, t: "event", en: "404", ep: JSON.stringify({ path: "/tomstats/404" }), ev: 0 }] : []),
+  ];
+}
