@@ -38,13 +38,6 @@ function noStore(response: NextResponse): NextResponse {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // The isolated analytics document may be framed by this application only.
-  if (pathname.startsWith("/tomstats/")) {
-    const res = NextResponse.next();
-    res.headers.set("X-Frame-Options", "SAMEORIGIN");
-    return res;
-  }
-
   // Autorise l'intégration des contenus publics et les exclut des moteurs de recherche.
   if (pathname.startsWith("/embed/")) {
     const res = NextResponse.next();

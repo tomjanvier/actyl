@@ -1,32 +1,36 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { analyticsPage, type AnalyticsPage } from "@/lib/tomstats";
+import { analyticsPage, analyticsPayload, TOMSTATS_ORIGIN } from "@/lib/tomstats";
 
-/** The vendor script runs only in an empty document with a fixed, safe URL.
- * It cannot observe CRM links, query strings, hashes or the parent referrer.
- * This also keeps its automatic SPA/WebMCP hooks outside the application.
- */
+let anonymousSession: string | undefined;
+
+/** Send only fixed section labels. No vendor code runs against CRM documents. */
 export function TomStats() {
   const pathname = usePathname();
-  const [route, setRoute] = useState<{ pathname: string; page: AnalyticsPage | null } | null>(null);
+  const previous = useRef<string | null>(null);
   useEffect(() => {
+    if (window.location.hostname !== "actyl.org") return;
     const update = () => {
-      const page = window.location.hostname === "actyl.org"
-        ? document.querySelector("[data-tomstats-404]") ? "404" : analyticsPage(pathname)
-        : null;
-      setRoute(previous => previous?.pathname === pathname && previous.page === page
-        ? previous : { pathname, page });
+      const page = document.querySelector("[data-tomstats-404]") ? "404" : analyticsPage(pathname);
+      if (!page) { previous.current = null; return; }
+      const key = `${pathname}:${page}`;
+      if (previous.current === key) return;
+      previous.current = key;
+      anonymousSession ??= crypto.randomUUID();
+      for (const payload of analyticsPayload(page, anonymousSession, navigator.webdriver)) {
+        void fetch(`${TOMSTATS_ORIGIN}/api/event`, {
+          method: "POST", headers: { "Content-Type": "text/plain" },
+          body: JSON.stringify(payload), credentials: "omit", referrerPolicy: "no-referrer",
+          keepalive: true,
+        }).catch(() => { /* Analytics never blocks the application. */ });
+      }
     };
     update();
     const observer = new MutationObserver(update);
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [pathname]);
-
-  if (!route?.page || route.pathname !== pathname) return null;
-  return <iframe key={pathname} src={`/tomstats/${route.page}`} title="Statistiques de fréquentation"
-    hidden aria-hidden="true" tabIndex={-1} referrerPolicy="no-referrer"
-    sandbox="allow-scripts" />;
+  return null;
 }
