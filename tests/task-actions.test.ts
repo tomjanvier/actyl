@@ -32,6 +32,7 @@ test("task actions validate input, permissions and workspace ownership before wr
     "@/lib/rate-limit": {},
     "@/lib/supporters": {},
     "@/lib/turnstile": {},
+    "@/lib/event-rsvps": { getEventRsvpPage: async () => ({}) },
     "@/lib/db": { db: {
       task: {
         create: async ({ data }: { data: { workspaceId: string; dueDate: Date } }) => {

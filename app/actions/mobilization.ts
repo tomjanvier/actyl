@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/auth";
 import { can } from "@/lib/constants";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { getEventRsvpPage } from "@/lib/event-rsvps";
 import { upsertSupporter } from "@/lib/supporters";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 
@@ -195,6 +196,24 @@ export async function deleteEventAction(eventId: string) {
     where: { id: eventId, workspaceId: session.workspaceId },
   });
   revalidatePath("/events");
+}
+
+/**
+ * Liste paginée des inscriptions d'un événement, réservée aux rôles qui voient
+ * les participants (les mêmes que l'aperçu du répertoire). Lecture seule.
+ */
+export async function listEventRsvpsAction(eventId: string, page: number, filter?: string) {
+  const session = await getSession();
+  if (!session) return { error: "Non authentifié" as const };
+  if (!can(session.role, "campaign:create") && !can(session.role, "campaign:delete"))
+    return { error: "Permission refusée" as const };
+  const event = await db.event.findFirst({
+    where: { id: eventId, workspaceId: session.workspaceId },
+    select: { id: true, title: true },
+  });
+  if (!event) return { error: "Événement introuvable" as const };
+  const page_data = await getEventRsvpPage(session.workspaceId, eventId, page, filter);
+  return { ok: true as const, eventTitle: event.title, ...page_data };
 }
 
 export async function rsvpEventAction(input: {
