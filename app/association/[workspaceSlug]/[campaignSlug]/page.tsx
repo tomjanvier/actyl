@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
+import { publicPageMetadata } from "@/lib/public-metadata";
 import { PublicCampaignPage } from "@/components/public/public-campaign-page";
 
 export async function generateMetadata({
@@ -17,9 +18,12 @@ export async function generateMetadata({
     },
     select: { name: true, description: true, workspace: { select: { name: true } } },
   });
-  return campaign
-    ? { title: campaign.name, description: campaign.description ?? `Participez à cette campagne portée par ${campaign.workspace.name}.` }
-    : { title: "Campagne" };
+  if (!campaign) return { title: "Campagne introuvable" };
+  return publicPageMetadata({
+    title: campaign.name,
+    description:
+      campaign.description ?? `Participez à cette campagne portée par ${campaign.workspace.name}.`,
+  });
 }
 
 export default PublicCampaignPage;

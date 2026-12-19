@@ -1,11 +1,35 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { publicPageMetadata } from "@/lib/public-metadata";
 import { CitizenForm } from "@/components/public/citizen-form";
 import { PetitionSignForm, ShareSection } from "@/components/public/petition-and-share";
 import { ActylLogo } from "@/components/layout/actyl-logo";
 
-export const metadata = { title: "Interpellation citoyenne" };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const campaign = await db.campaign.findFirst({
+    where: { slug, isPublished: true, status: { notIn: ["ARCHIVED", "LOST"] } },
+    select: {
+      name: true,
+      description: true,
+      petition: { where: { isPublished: true }, select: { title: true } },
+      workspace: { select: { name: true } },
+    },
+  });
+  if (!campaign) return { title: "Campagne introuvable" };
+  return publicPageMetadata({
+    title: campaign.name,
+    description:
+      campaign.description ??
+      campaign.petition?.title ??
+      `Participez à la campagne « ${campaign.name} » portée par ${campaign.workspace.name}.`,
+  });
+}
 
 export default async function PublicCampaignPage({
   params,

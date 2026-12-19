@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, CalendarDays, Megaphone } from "lucide-react";
 import { db } from "@/lib/db";
+import { publicPageMetadata } from "@/lib/public-metadata";
 import { ActylLogo } from "@/components/layout/actyl-logo";
 
 export async function generateMetadata({
@@ -15,7 +16,11 @@ export async function generateMetadata({
     where: { slug: workspaceSlug },
     select: { name: true },
   });
-  return { title: workspace ? workspace.name : "Association" };
+  if (!workspace) return { title: "Association introuvable" };
+  return publicPageMetadata({
+    title: workspace.name,
+    description: `Découvrez les campagnes publiques portées par ${workspace.name} et participez en quelques clics.`,
+  });
 }
 
 export default async function AssociationPage({
