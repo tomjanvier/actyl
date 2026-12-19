@@ -59,7 +59,7 @@ test("event creation rejects invalid date, duration and text before writing; per
     zod: { z: (await import("zod")).z },
     "@/lib/auth": { getSession: async () => signedIn ? { workspaceId: "workspace-a", role: "ADMIN" } : null },
     "@/lib/constants": { can: () => allowed },
-    "@/lib/rate-limit": {}, "@/lib/supporters": {}, "@/lib/turnstile": {},
+    "@/lib/rate-limit": {}, "@/lib/supporters": {}, "@/lib/turnstile": {}, "@/lib/event-rsvps": { getEventRsvpPage: async () => ({}) },
     "@/lib/db": { db: { event: { create: async ({ data }: { data: typeof writes[number] }) => { writes.push(data); } } } },
   });
   const form = (changes: Record<string, string>) => {

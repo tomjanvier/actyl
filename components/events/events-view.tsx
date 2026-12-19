@@ -16,6 +16,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { cn, formatDateTime } from "@/lib/utils";
 import { createEventAction, toggleEventPublishAction, deleteEventAction } from "@/app/actions/mobilization";
+import { RsvpListDialog } from "@/components/events/rsvp-list-dialog";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/controls";
@@ -159,23 +160,7 @@ function Section({
                     </Link>
                   )}
                   {(canManage || canDelete) && (
-                    <button
-                      title={`Voir les ${e.rsvps.length} inscriptions récentes sur ${e.rsvpCount}`}
-                      onClick={() =>
-                        toast(
-                          e.rsvps.length
-                            ? e.rsvps
-                                .slice(0, 20)
-                                .map((r) => `${r.name} (${r.response})`)
-                                .join(" · ")
-                            : "Aucune inscription pour l'instant.",
-                          { duration: 6000 },
-                        )
-                      }
-                      className="rounded-md px-2 py-1 text-[11.5px] text-mut hover:bg-hover hover:text-fg"
-                    >
-                      Inscrits ({e.rsvpCount})
-                    </button>
+                    <RsvpListDialog eventId={e.id} title={e.title} rsvpCount={e.rsvpCount} />
                   )}
                   {canManage && (
                     <Button
