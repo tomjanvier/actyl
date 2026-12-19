@@ -2,10 +2,28 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CalendarDays, MapPin } from "lucide-react";
 import { db } from "@/lib/db";
+import { publicPageMetadata } from "@/lib/public-metadata";
 import { ActylLogo } from "@/components/layout/actyl-logo";
 import { EventRsvpForm } from "@/components/public/event-rsvp-form";
 
-export const metadata = { title: "Inscription à un événement" };
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const event = await db.event.findFirst({
+    where: { id, isPublished: true },
+    select: { title: true, description: true, workspace: { select: { name: true } } },
+  });
+  if (!event) return { title: "Événement introuvable" };
+  return publicPageMetadata({
+    title: event.title,
+    description:
+      event.description?.trim() ||
+      `Événement organisé par ${event.workspace.name}. Inscrivez-vous en quelques secondes.`,
+  });
+}
 
 export default async function PublicEventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
