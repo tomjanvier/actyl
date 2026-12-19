@@ -26,6 +26,7 @@ export default function RootLayout({
     <html lang="fr" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script defer src="/rybbit.js" />
       </head>
       <body className="min-h-screen bg-canvas font-sans text-fg antialiased">
         {children}
